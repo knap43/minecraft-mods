@@ -1,0 +1,9 @@
+{
+  "entity.item.pickup": {
+    "replace": true,
+    "sounds": [
+      "random/pop"
+    ],
+    "subtitle": "subtitles.entity.item.pickup"
+  }
+}

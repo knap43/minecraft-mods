@@ -7,5 +7,6 @@
 | [Reverse Wheel](reverse-wheel/) | NeoForge | 1.21.1 | Mouse wheel scrolls the hotbar the other way (client-only) |
 | [Photo Mode](photo-mode/) | NeoForge | 1.21.1 | Freecam photo mode with world freeze, depth of field and isometric view (client-only) |
 | [Hold to Sprint](hold-to-sprint/) | NeoForge | 1.21.1 | Sprint only while the sprint key is held; no double-tap sprinting (client-only) |
+| [Vanilla Pickup Sound](vanilla-pickup-sound/) | Resource pack | 1.20.1 – 1.21.1 | Restores the vanilla item pickup sound over packs that replace it |
 
 Each mod lives in its own folder with its own Gradle build and workflow. Releases are tagged `<mod>-v<version>`, e.g. `help-wanted-v1.0.0`.
