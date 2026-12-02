@@ -1,0 +1,11 @@
+{
+  "name": "Road",
+  "description": "Nine blocks of three-wide dirt path. Place several end to end.",
+  "palette": {
+    "p": "minecraft:dirt_path"
+  },
+  "layers": [
+    ["ppp", "ppp", "ppp", "ppp", "ppp", "ppp", "ppp", "ppp", "ppp"],
+    ["...", "...", "...", "...", "...", "...", "...", "...", "..."]
+  ]
+}

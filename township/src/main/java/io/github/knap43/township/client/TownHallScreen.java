@@ -1,0 +1,335 @@
+package io.github.knap43.township.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import io.github.knap43.township.appearance.VillagerLooks;
+import io.github.knap43.township.blueprint.Blueprint;
+import io.github.knap43.township.blueprint.Blueprints;
+import io.github.knap43.township.network.TownSnapshot;
+import io.github.knap43.township.network.TownshipNetwork.TownAction;
+import io.github.knap43.township.town.SiteType;
+import io.github.knap43.township.town.TownActions;
+import io.github.knap43.township.worker.Job;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Management screen for a town: workers, work sites, construction and the stockpile. */
+public class TownHallScreen extends Screen {
+    private static final int W = 352, H = 232, ROW = 22;
+    private static final String[] TABS = {"workers", "sites", "construction", "storage"};
+
+    private TownSnapshot snap;
+    private int tab, scroll, newSiteType, refreshTimer;
+    private int left, top;
+
+    /** One line of the construction list: a heading, an order, or a catalogue entry. */
+    private record ConstructionRow(String heading, TownSnapshot.OrderRow order, Blueprint blueprint) {
+    }
+
+    public TownHallScreen(TownSnapshot snapshot) {
+        super(Component.translatable("screen.township.town_hall"));
+        this.snap = snapshot;
+    }
+
+    BlockPos hall() {
+        return snap.hall();
+    }
+
+    void update(TownSnapshot snapshot) {
+        this.snap = snapshot;
+        rebuildWidgets();
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    private void send(int action, UUID target, int arg, String text) {
+        PacketDistributor.sendToServer(new TownAction(snap.hall(), action, target, arg, text));
+    }
+
+    private void send(int action, int arg) {
+        send(action, TownAction.NONE, arg, "");
+    }
+
+    private int listTop() {
+        return top + 48;
+    }
+
+    private int visibleRows() {
+        return (H - 48 - 34) / ROW;
+    }
+
+    // ---- layout ----------------------------------------------------------------------------
+
+    @Override
+    protected void init() {
+        left = (width - W) / 2;
+        top = (height - H) / 2;
+        int tabW = (W - 16) / TABS.length;
+        for (int i = 0; i < TABS.length; i++) {
+            int index = i;
+            Button b = Button.builder(Component.translatable("screen.township.tab." + TABS[i]), btn -> {
+                tab = index;
+                scroll = 0;
+                rebuildWidgets();
+            }).bounds(left + 8 + i * tabW, top + 22, tabW - 2, 18).build();
+            b.active = tab != i;
+            addRenderableWidget(b);
+        }
+        scroll = Math.max(0, Math.min(scroll, Math.max(0, rowCount() - visibleRows())));
+        switch (tab) {
+            case 0 -> initWorkers();
+            case 1 -> initSites();
+            case 2 -> initConstruction();
+            default -> {
+            }
+        }
+    }
+
+    private int rowCount() {
+        return switch (tab) {
+            case 0 -> snap.workers().size();
+            case 1 -> snap.sites().size();
+            case 2 -> constructionRows().size();
+            default -> (snap.stock().size() + 15) / 16;
+        };
+    }
+
+    private void initWorkers() {
+        List<TownSnapshot.WorkerRow> rows = snap.workers();
+        for (int i = 0; i < visibleRows() && scroll + i < rows.size(); i++) {
+            TownSnapshot.WorkerRow w = rows.get(scroll + i);
+            int y = listTop() + i * ROW;
+            if (!w.hired()) {
+                addRenderableWidget(Button.builder(Component.translatable("screen.township.hire"),
+                        b -> send(TownActions.HIRE, w.uuid(), 0, "")).bounds(left + W - 62, y, 54, 20).build());
+                continue;
+            }
+            Job job = Job.byIndex(w.job());
+            addRenderableWidget(Button.builder(Component.literal(job.label), b -> {
+                int dir = hasShiftDown() ? -1 : 1;
+                send(TownActions.SET_JOB, w.uuid(), w.job() + dir, "");
+            }).bounds(left + 170, y, 74, 20).tooltip(net.minecraft.client.gui.components.Tooltip.create(
+                    Component.translatable("screen.township.job_hint"))).build());
+
+            Button site = Button.builder(Component.literal(w.site() >= 0 && job.site != null ? "#" + w.site() : "—"), b -> {
+                List<Integer> ids = new ArrayList<>();
+                for (TownSnapshot.SiteRow s : snap.sites()) if (job.site != null && s.type() == job.site.ordinal()) ids.add(s.id());
+                if (ids.isEmpty()) return;
+                int at = ids.indexOf(w.site());
+                send(TownActions.SET_SITE, w.uuid(), ids.get((at + 1) % ids.size()), "");
+            }).bounds(left + 246, y, 40, 20).tooltip(net.minecraft.client.gui.components.Tooltip.create(
+                    Component.translatable("screen.township.site_hint"))).build();
+            site.active = job.site != null;
+            addRenderableWidget(site);
+
+            addRenderableWidget(Button.builder(Component.translatable("screen.township.dismiss"),
+                    b -> send(TownActions.DISMISS, w.uuid(), 0, "")).bounds(left + W - 62, y, 54, 20).build());
+        }
+    }
+
+    private void initSites() {
+        List<TownSnapshot.SiteRow> rows = snap.sites();
+        for (int i = 0; i < visibleRows() && scroll + i < rows.size(); i++) {
+            TownSnapshot.SiteRow s = rows.get(scroll + i);
+            addRenderableWidget(Button.builder(Component.translatable("screen.township.remove"),
+                    b -> send(TownActions.DELETE_SITE, s.id())).bounds(left + W - 62, listTop() + i * ROW, 54, 20).build());
+        }
+        int y = top + H - 28;
+        addRenderableWidget(Button.builder(Component.literal(SiteType.byIndex(newSiteType).label), b -> {
+            newSiteType = (newSiteType + 1) % SiteType.values().length;
+            rebuildWidgets();
+        }).bounds(left + 8, y, 92, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("screen.township.create_site"),
+                b -> send(TownActions.CREATE_SITE, newSiteType)).bounds(left + 102, y, 140, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("screen.township.get_rod"),
+                b -> send(TownActions.GET_ROD, 0)).bounds(left + 244, y, W - 252, 20).build());
+    }
+
+    private List<ConstructionRow> constructionRows() {
+        List<ConstructionRow> rows = new ArrayList<>();
+        if (!snap.orders().isEmpty()) {
+            rows.add(new ConstructionRow("screen.township.under_construction", null, null));
+            for (TownSnapshot.OrderRow o : snap.orders()) rows.add(new ConstructionRow(null, o, null));
+        }
+        rows.add(new ConstructionRow("screen.township.catalogue", null, null));
+        for (Blueprint b : Blueprints.all().values()) rows.add(new ConstructionRow(null, null, b));
+        return rows;
+    }
+
+    private void initConstruction() {
+        List<ConstructionRow> rows = constructionRows();
+        for (int i = 0; i < visibleRows() && scroll + i < rows.size(); i++) {
+            ConstructionRow r = rows.get(scroll + i);
+            int y = listTop() + i * ROW;
+            if (r.order != null) {
+                addRenderableWidget(Button.builder(Component.translatable("screen.township.cancel"),
+                        b -> send(TownActions.CANCEL_ORDER, r.order.id())).bounds(left + W - 62, y, 54, 20).build());
+            } else if (r.blueprint != null) {
+                addRenderableWidget(Button.builder(Component.translatable("screen.township.get_plan"),
+                        b -> send(TownActions.GET_PLAN, TownAction.NONE, 0, r.blueprint.id)).bounds(left + W - 62, y, 54, 20).build());
+            }
+        }
+    }
+
+    // ---- drawing ---------------------------------------------------------------------------
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(g, mouseX, mouseY, partialTick);
+        g.fill(left, top, left + W, top + H, 0xF0201A14);
+        g.renderOutline(left, top, W, H, 0xFF8A6A3A);
+        g.fill(left + 4, listTop() - 4, left + W - 4, listTop() + visibleRows() * ROW, 0x60000000);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        g.drawString(font, title.copy().append(snap.owner().isEmpty() ? "" : " — " + snap.owner()), left + 8, top + 8, 0xFFE8D8B0);
+        switch (tab) {
+            case 0 -> renderWorkers(g);
+            case 1 -> renderSites(g);
+            case 2 -> renderConstruction(g, mouseX, mouseY);
+            default -> renderStorage(g, mouseX, mouseY);
+        }
+        if (rowCount() > visibleRows()) {
+            int trackH = visibleRows() * ROW;
+            int thumbH = Math.max(12, trackH * visibleRows() / rowCount());
+            int thumbY = listTop() + (trackH - thumbH) * scroll / Math.max(1, rowCount() - visibleRows());
+            g.fill(left + W - 6, thumbY, left + W - 4, thumbY + thumbH, 0xFFB09060);
+        }
+    }
+
+    private String fit(String s, int width) {
+        if (font.width(s) <= width) return s;
+        return font.plainSubstrByWidth(s, width - font.width("…")) + "…";
+    }
+
+    private void renderWorkers(GuiGraphics g) {
+        List<TownSnapshot.WorkerRow> rows = snap.workers();
+        if (rows.isEmpty()) {
+            g.drawWordWrap(font, Component.translatable("screen.township.no_villagers"), left + 12, listTop() + 4, W - 24, 0xFFB0A080);
+            return;
+        }
+        for (int i = 0; i < visibleRows() && scroll + i < rows.size(); i++) {
+            TownSnapshot.WorkerRow w = rows.get(scroll + i);
+            int y = listTop() + i * ROW;
+            ResourceLocation skin = SkinFactory.texture(VillagerLooks.of(w.uuid(), w.profession()));
+            RenderSystem.enableBlend();
+            g.blit(skin, left + 10, y + 2, 16, 16, 8, 8, 8, 8, 64, 64);
+            g.blit(skin, left + 10, y + 2, 16, 16, 40, 8, 8, 8, 64, 64);
+            int textW = (w.hired() ? 170 : W - 66) - 32;
+            g.drawString(font, fit(w.name(), textW), left + 30, y + 1, w.hired() ? 0xFFFFFFFF : 0xFFC0C0C0);
+            g.drawString(font, fit(w.status(), textW), left + 30, y + 11, 0xFF9A9080);
+        }
+    }
+
+    private void renderSites(GuiGraphics g) {
+        List<TownSnapshot.SiteRow> rows = snap.sites();
+        if (rows.isEmpty()) {
+            g.drawWordWrap(font, Component.translatable("screen.township.no_sites"), left + 12, listTop() + 4, W - 24, 0xFFB0A080);
+            return;
+        }
+        for (int i = 0; i < visibleRows() && scroll + i < rows.size(); i++) {
+            TownSnapshot.SiteRow s = rows.get(scroll + i);
+            int y = listTop() + i * ROW;
+            SiteType type = SiteType.byIndex(s.type());
+            String size = (s.max().getX() - s.min().getX() + 1) + "×" + (s.max().getY() - s.min().getY() + 1) + "×" + (s.max().getZ() - s.min().getZ() + 1);
+            g.drawString(font, type.label + " #" + s.id(), left + 12, y + 1, 0xFFFFFFFF);
+            g.drawString(font, size + "  ·  " + s.min().getX() + ", " + s.min().getY() + ", " + s.min().getZ()
+                    + "  ·  " + s.workers() + " " + (s.workers() == 1 ? "worker" : "workers"), left + 12, y + 11, 0xFF9A9080);
+        }
+    }
+
+    private void renderConstruction(GuiGraphics g, int mouseX, int mouseY) {
+        List<ConstructionRow> rows = constructionRows();
+        Blueprint hovered = null;
+        for (int i = 0; i < visibleRows() && scroll + i < rows.size(); i++) {
+            ConstructionRow r = rows.get(scroll + i);
+            int y = listTop() + i * ROW;
+            if (r.heading != null) {
+                g.drawString(font, Component.translatable(r.heading).withStyle(ChatFormatting.BOLD), left + 10, y + 7, 0xFFE8C880);
+            } else if (r.order != null) {
+                Blueprint b = Blueprints.get(r.order.blueprint());
+                g.drawString(font, b == null ? r.order.blueprint() : b.name, left + 12, y + 1, 0xFFFFFFFF);
+                int barX = left + 120, barW = 90;
+                g.fill(barX, y + 3, barX + barW, y + 8, 0xFF3A3028);
+                g.fill(barX, y + 3, barX + barW * r.order.progress() / 100, y + 8, 0xFF7FB04A);
+                g.drawString(font, r.order.progress() + "%", barX + barW + 4, y + 1, 0xFFC0C0C0);
+                g.drawString(font, fit(r.order.status(), W - 90), left + 12, y + 11, 0xFF9A9080);
+            } else if (r.blueprint != null) {
+                Blueprint b = r.blueprint;
+                g.drawString(font, b.name, left + 12, y + 1, 0xFFFFFFFF);
+                g.drawString(font, fit(b.sizeX + "×" + b.sizeY + "×" + b.sizeZ + "  ·  " + b.description, W - 84), left + 12, y + 11, 0xFF9A9080);
+                if (mouseX >= left + 8 && mouseX < left + W - 66 && mouseY >= y && mouseY < y + ROW) hovered = b;
+            }
+        }
+        if (hovered != null) {
+            List<Component> lines = new ArrayList<>();
+            lines.add(Component.translatable("screen.township.materials").withStyle(ChatFormatting.GOLD));
+            for (Map.Entry<Item, Integer> e : hovered.materials().entrySet()) {
+                lines.add(Component.literal(e.getValue() + " × ").append(new ItemStack(e.getKey()).getHoverName()));
+            }
+            g.renderComponentTooltip(font, lines, mouseX, mouseY);
+        }
+    }
+
+    private void renderStorage(GuiGraphics g, int mouseX, int mouseY) {
+        List<TownSnapshot.StockRow> stock = snap.stock();
+        int y0 = listTop();
+        if (snap.containers() == 0) {
+            g.drawWordWrap(font, Component.translatable("screen.township.no_storage"), left + 12, y0 + 4, W - 24, 0xFFB0A080);
+            return;
+        }
+        g.drawString(font, Component.translatable("screen.township.storage_info", snap.containers()), left + 10, top + H - 24, 0xFF9A9080);
+        ItemStack hoveredStack = null;
+        for (int i = scroll * 16; i < stock.size(); i++) {
+            int slot = i - scroll * 16;
+            int row = slot / 16;
+            if (row >= visibleRows()) break;
+            int x = left + 12 + (slot % 16) * 20;
+            int y = y0 + row * ROW + 2;
+            ItemStack s = new ItemStack(stock.get(i).item());
+            g.renderItem(s, x, y);
+            int n = stock.get(i).count();
+            g.renderItemDecorations(font, s, x, y, n >= 10000 ? n / 1000 + "k" : n >= 1000 ? String.format("%.1fk", n / 1000.0) : String.valueOf(n));
+            if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) hoveredStack = s;
+        }
+        if (hoveredStack != null) g.renderTooltip(font, hoveredStack, mouseX, mouseY);
+    }
+
+    // ---- input -----------------------------------------------------------------------------
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        int max = Math.max(0, rowCount() - visibleRows());
+        int next = Math.max(0, Math.min(max, scroll - (int) Math.signum(scrollY)));
+        if (next != scroll) {
+            scroll = next;
+            rebuildWidgets();
+        }
+        return true;
+    }
+
+    @Override
+    public void tick() {
+        if (++refreshTimer >= 40) {
+            refreshTimer = 0;
+            send(TownActions.REFRESH, 0);
+        }
+    }
+}

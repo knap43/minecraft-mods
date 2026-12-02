@@ -1,0 +1,32 @@
+{
+  "name": "Cottage",
+  "description": "A snug one-room home with a bed, crafting table and a spruce gable roof.",
+  "palette": {
+    "C": "minecraft:cobblestone",
+    "P": "minecraft:oak_planks",
+    "L": "minecraft:oak_log",
+    "G": "minecraft:glass_pane",
+    "D": "minecraft:oak_door[facing=north,half=lower,hinge=left]",
+    "d": "minecraft:oak_door[facing=north,half=upper,hinge=left]",
+    "B": "minecraft:red_bed[facing=north,part=head]",
+    "b": "minecraft:red_bed[facing=north,part=foot]",
+    "T": "minecraft:crafting_table",
+    "N": "minecraft:lantern[hanging=true]",
+    "t": "minecraft:wall_torch[facing=south]",
+    "R": "minecraft:spruce_planks",
+    "S": "minecraft:spruce_stairs[facing=south]",
+    "n": "minecraft:spruce_stairs[facing=north]",
+    "H": "minecraft:spruce_slab[type=bottom]"
+  },
+  "layers": [
+    ["       ", "CCCCCCC", "CPPPPPC", "CPPPPPC", "CPPPPPC", "CPPPPPC", "CPPPPPC", "CCCCCCC", "       "],
+    ["       ", "LPPPPPL", "PB...TP", "Pb....P", "P.....P", "P.....P", "P.....P", "LPPDPPL", "       "],
+    ["       ", "LPGGGPL", "P.....P", "P.....P", "G.....G", "P.....P", "P.....P", "LGPdPGL", "t     t"],
+    ["       ", "LPPPPPL", "P.....P", "P.....P", "P..N..P", "P.....P", "P.....P", "LPPPPPL", "       "],
+    ["SSSSSSS", "PPPPPPP", "PPPPPPP", "PPPPPPP", "PPPPPPP", "PPPPPPP", "PPPPPPP", "PPPPPPP", "nnnnnnn"],
+    ["       ", "SSSSSSS", "R     R", "R     R", "R     R", "R     R", "R     R", "nnnnnnn", "       "],
+    ["       ", "       ", "SSSSSSS", "R     R", "R     R", "R     R", "nnnnnnn", "       ", "       "],
+    ["       ", "       ", "       ", "SSSSSSS", "RRRRRRR", "nnnnnnn", "       ", "       ", "       "],
+    ["       ", "       ", "       ", "       ", "HHHHHHH", "       ", "       ", "       ", "       "]
+  ]
+}

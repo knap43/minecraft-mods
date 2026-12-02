@@ -1,0 +1,32 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "township"
+version = "1.0.0"
+displayName = "Township"
+authors = "knap43"
+description = '''
+City-builder management for villagers: found a town hall, hire villagers and
+set them to building from a blueprint catalogue, felling timber, quarrying,
+farming, herding and fishing. Villagers take on varied human looks, and you
+design your own character when you first join.
+'''
+
+[[mixins]]
+config = "township.mixins.json"
+
+[[dependencies.township]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.township]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.21.2)"
+ordering = "NONE"
+side = "BOTH"

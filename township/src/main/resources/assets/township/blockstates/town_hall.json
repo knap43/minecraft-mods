@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "township:block/town_hall" }
+  }
+}

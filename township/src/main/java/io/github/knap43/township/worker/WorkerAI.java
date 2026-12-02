@@ -1,0 +1,113 @@
+package io.github.knap43.township.worker;
+
+import io.github.knap43.township.TownshipRegistry;
+import io.github.knap43.township.town.TownHallBlockEntity;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * Drives hired villagers. During working hours it stands in for the villager's own brain; at
+ * night, in danger or in a raid it hands control back so the villager sleeps, flees and gossips
+ * as usual.
+ */
+public final class WorkerAI {
+    /** Working hours end a little before villagers head to bed. */
+    private static final long WORK_END = 11800;
+
+    private WorkerAI() {
+    }
+
+    /** @return true if the worker was driven this tick and the villager brain must not run. */
+    public static boolean tick(Villager villager, ServerLevel level) {
+        if (!villager.hasData(TownshipRegistry.WORKER)) return false;
+        WorkerData data = villager.getData(TownshipRegistry.WORKER);
+        if (data.hall == null) return false;
+
+        TownHallBlockEntity town = null;
+        if (level.isLoaded(data.hall)) {
+            if (level.getBlockEntity(data.hall) instanceof TownHallBlockEntity t) {
+                town = t;
+            } else {
+                dismiss(villager, data, level);
+                return false;
+            }
+        }
+        if (town == null || villager.isBaby() || villager.isSleeping()) return release(villager, data, level);
+        if (data.job == Job.NONE) {
+            data.status = "Waiting for a job";
+            return release(villager, data, level);
+        }
+        if (level.getDayTime() % 24000L >= WORK_END) {
+            data.status = "Off duty for the night";
+            return release(villager, data, level);
+        }
+        if (inDanger(villager, data, level)) {
+            data.status = "Taking cover";
+            return release(villager, data, level);
+        }
+        if (villager.isTrading()) {
+            villager.getNavigation().stop();
+            data.status = "Trading";
+            return true;
+        }
+
+        if (!data.controlling) {
+            data.controlling = true;
+            villager.getBrain().stopAll(level, villager);
+            villager.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+            villager.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
+            villager.getBrain().eraseMemory(MemoryModuleType.PATH);
+            villager.getNavigation().stop();
+            villager.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+        }
+        if (data.behavior == null || data.behaviorJob != data.job) {
+            if (data.behavior != null && data.context != null) data.behavior.stop(data.context);
+            data.behavior = data.job.create();
+            data.behaviorJob = data.job;
+        }
+        if (data.context == null) data.context = new WorkContext();
+        WorkContext ctx = data.context;
+        ctx.bind(villager, level, town, data);
+        if (data.behavior != null) data.behavior.tick(ctx);
+        ctx.afterTick();
+        return true;
+    }
+
+    private static boolean release(Villager villager, WorkerData data, ServerLevel level) {
+        if (data.controlling) {
+            data.controlling = false;
+            if (data.behavior != null && data.context != null) data.behavior.stop(data.context);
+            data.behavior = null;
+            villager.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            villager.getNavigation().stop();
+        }
+        return false;
+    }
+
+    private static boolean inDanger(Villager villager, WorkerData data, ServerLevel level) {
+        long now = level.getGameTime();
+        if (villager.getLastHurtByMob() != null && villager.tickCount - villager.getLastHurtByMobTimestamp() < 200) {
+            data.dangerUntil = now + 100;
+        } else if (villager.tickCount % 20 == 0) {
+            boolean monsters = !level.getEntitiesOfClass(Monster.class, villager.getBoundingBox().inflate(10, 4, 10),
+                    m -> m.isAlive() && !m.isNoAi()).isEmpty();
+            if (monsters || level.isRaided(villager.blockPosition())) data.dangerUntil = now + 100;
+        }
+        return now < data.dangerUntil;
+    }
+
+    /** Lets a villager go: its satchel spills and it becomes an ordinary villager again. */
+    public static void dismiss(Villager villager, WorkerData data, ServerLevel level) {
+        for (int i = 0; i < data.inventory.getSlots(); i++) {
+            ItemStack s = data.inventory.getStackInSlot(i);
+            if (!s.isEmpty()) villager.spawnAtLocation(s.copy());
+            data.inventory.setStackInSlot(i, ItemStack.EMPTY);
+        }
+        release(villager, data, level);
+        villager.removeData(TownshipRegistry.WORKER);
+    }
+}

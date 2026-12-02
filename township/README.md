@@ -1,0 +1,46 @@
+# Township
+
+NeoForge 1.21.1 mod. Found a town, hire villagers, and run it like a city-builder: set them to building from a catalogue of blueprints, felling timber, quarrying, farming, herding and fishing. Villagers become people with their own faces, names and working clothes. The first time you join a world, you design your own character.
+
+## Getting started
+
+1. **Craft a Town Hall** (planks around a book, emerald on top) and place it. You become the town's owner.
+2. **Build a stockpile:** put chests or barrels within 12 blocks of the hall. Workers deliver their harvest there, and builders fetch materials from them.
+3. **Right-click the hall.** Under **Workers**, adult villagers within 32 blocks appear. **Hire** them, then click their job button to set what they do (Shift-click cycles backwards).
+4. **Mark work sites.** Take a **Survey Rod** from the **Work Sites** tab, or craft one. Use it on a block for the first corner and sneak-use it for the second; sneak-use in the air clears the selection. Pick the kind of site and press **Create from Survey Rod**. New workers go to the least busy site of their kind, and the `#` button moves them to another.
+5. **Order buildings.** On the **Construction** tab, hover a blueprint to see its materials, then press **Plan**. While you hold the plan, a ghost of the building shows where it will stand, with its front facing you. Use it on the ground to place the order. Builders clear the site, fetch materials from the stockpile, and build from the ground up. If something is missing, the order says what. You get a message when it is finished.
+
+Workers keep working hours from dawn until dusk. At night, in danger or during a raid, they behave as ordinary villagers: they sleep, flee and gossip. Their trades are untouched, and they pause work to trade with you.
+
+## Jobs
+
+| Job | Site | What they do |
+|---|---|---|
+| Builder | — | Works through construction orders in turn: clears top-down, then builds bottom-up |
+| Woodcutter | Forest | Fells whole natural trees with their leaves, replants the stumps, plants saplings on a grid |
+| Miner | Quarry | Digs out the marked volume layer by layer from the top. Leaves a spiral stair along the walls so they can always climb out |
+| Farmer | Farm field | Tills grass and dirt near water, sows any seed in stock, harvests and replants |
+| Herder | Pasture | Shears sheep and breeds herds of fewer than 6 from the stockpile's feed. Slaughters adults beyond 10 for meat. Named, tamed or leashed animals and horses are left alone |
+| Fisher | Fishing spot | Casts into open water and lands catches from the fishing loot table |
+
+Sites must lie within 64 blocks of the hall and be at most 64 blocks across. Workers carry a twelve-slot satchel. They empty it into the stockpile when it fills, and drop its contents if they die or are dismissed. A worker that cannot find a path for about ten seconds is moved next to its goal, so no one stays stuck for good.
+
+## Blueprints
+
+Cottage, Storehouse, Farm Plot, Well, Animal Pen, Watchtower, Lamp Post, Road. They live in `src/main/resources/township/blueprints/` as plain JSON: a palette of characters mapped to block states, and layers from bottom to top, written as rows from north to south. A space means "leave as it is" and a dot means "must be air"; the front faces south. To add one, drop a file in and list it in `index.json`.
+
+## Looks
+
+Villagers are drawn with the player model and a generated skin: body shape, skin tone, hair style and colour, eye colour, facial hair and clothes. Each villager's look and name come from its UUID, so every client sees the same person without any syncing. Their profession decides their working clothes, such as the librarian's red robe, the butcher's white apron or the farmer's tunic. Look straight at a villager to see their name.
+
+The **character creator** opens the first time you join a world. It offers the same choices and shows them live on your character. **Keep my skin** keeps your usual Minecraft skin. You can reopen it any time with `/township appearance`. Everyone on a server sees each other's chosen looks.
+
+## Build & run (Arch)
+
+```fish
+sudo pacman -S --needed jdk21-openjdk
+./gradlew runClient   # test in a dev client
+./gradlew build       # → build/libs/township-1.0.0.jar
+```
+
+Drop the jar into `~/.minecraft/mods` of a NeoForge 1.21.1 profile. The mod is needed on both the server and the client.

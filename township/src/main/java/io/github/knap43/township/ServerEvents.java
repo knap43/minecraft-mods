@@ -1,0 +1,67 @@
+package io.github.knap43.township;
+
+import io.github.knap43.township.appearance.PlayerLook;
+import io.github.knap43.township.network.TownshipNetwork;
+import io.github.knap43.township.worker.WorkerData;
+import net.minecraft.commands.Commands;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+public final class ServerEvents {
+    private ServerEvents() {
+    }
+
+    @SubscribeEvent
+    public static void onServerStarted(ServerStartedEvent event) {
+        Township.LOG.info("Loaded {} blueprints", io.github.knap43.township.blueprint.Blueprints.all().size());
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        PacketDistributor.sendToAllPlayers(TownshipNetwork.syncOf(player));
+        for (ServerPlayer other : player.server.getPlayerList().getPlayers()) {
+            if (other != player) PacketDistributor.sendToPlayer(player, TownshipNetwork.syncOf(other));
+        }
+        PlayerLook look = player.getData(TownshipRegistry.PLAYER_LOOK);
+        if (!look.chosen) {
+            player.setData(TownshipRegistry.PLAYER_LOOK, look);
+            PacketDistributor.sendToPlayer(player, new TownshipNetwork.OpenCreator(true, look.appearance));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) PacketDistributor.sendToAllPlayers(TownshipNetwork.syncOf(player));
+    }
+
+    @SubscribeEvent
+    public static void onDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof Villager v && !v.level().isClientSide && v.hasData(TownshipRegistry.WORKER)) {
+            WorkerData d = v.getData(TownshipRegistry.WORKER);
+            for (int i = 0; i < d.inventory.getSlots(); i++) {
+                ItemStack s = d.inventory.getStackInSlot(i);
+                if (!s.isEmpty()) v.spawnAtLocation(s.copy());
+                d.inventory.setStackInSlot(i, ItemStack.EMPTY);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onCommands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("township")
+                .then(Commands.literal("appearance").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    PlayerLook look = player.getData(TownshipRegistry.PLAYER_LOOK);
+                    PacketDistributor.sendToPlayer(player, new TownshipNetwork.OpenCreator(false, look.appearance));
+                    return 1;
+                })));
+    }
+}

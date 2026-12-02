@@ -1,0 +1,210 @@
+package io.github.knap43.township.town;
+
+import io.github.knap43.township.blueprint.Blueprint;
+import io.github.knap43.township.blueprint.Blueprints;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+/** A blueprint placed in the world, waiting for builders. */
+public final class ConstructionOrder {
+    private static final long CLAIM_TICKS = 400;
+
+    private record Claim(UUID who, long until) {
+    }
+
+    public final int id;
+    public final String blueprintId;
+    public final BlockPos origin;
+    public final Rotation rotation;
+    private List<Blueprint.Placement> placements;
+    private final Map<BlockPos, Claim> claims = new HashMap<>();
+
+    public ConstructionOrder(int id, String blueprintId, BlockPos origin, Rotation rotation) {
+        this.id = id;
+        this.blueprintId = blueprintId;
+        this.origin = origin;
+        this.rotation = rotation;
+    }
+
+    public Blueprint blueprint() {
+        return Blueprints.get(blueprintId);
+    }
+
+    public String name() {
+        Blueprint b = blueprint();
+        return b == null ? blueprintId : b.name;
+    }
+
+    /** All placements, or null if the blueprint no longer exists. */
+    public List<Blueprint.Placement> placements() {
+        if (placements == null) {
+            Blueprint b = blueprint();
+            if (b == null) return null;
+            placements = b.place(origin, rotation);
+        }
+        return placements;
+    }
+
+    /** Blocks the builders must leave alone: containers and the like, and anything unbreakable. */
+    public static boolean obstructed(Level level, BlockPos pos, BlockState world) {
+        return world.hasBlockEntity() || world.getDestroySpeed(level, pos) < 0;
+    }
+
+    public static boolean needsClear(BlockState world, BlockState target) {
+        if (world.isAir() || world.getBlock() == target.getBlock()) return false;
+        if (world.getBlock() instanceof LiquidBlock) return false;
+        return target.isAir() || !world.canBeReplaced();
+    }
+
+    public static boolean needsPlace(BlockState world, BlockState target) {
+        return !target.isAir() && world.getBlock() != target.getBlock();
+    }
+
+    private boolean free(BlockPos pos, UUID who, long now) {
+        Claim c = claims.get(pos);
+        return c == null || c.who.equals(who) || c.until < now;
+    }
+
+    public void claim(BlockPos pos, UUID who, long now) {
+        claims.put(pos, new Claim(who, now + CLAIM_TICKS));
+    }
+
+    public void release(BlockPos pos) {
+        claims.remove(pos);
+    }
+
+    /** The next block to knock out, top-down. */
+    public BlockPos nextClear(ServerLevel level, UUID who, long now) {
+        List<Blueprint.Placement> list = placements();
+        if (list == null) return null;
+        BlockPos best = null;
+        int bestY = Integer.MIN_VALUE;
+        for (Blueprint.Placement p : list) {
+            if (p.pos().getY() <= bestY) continue;
+            BlockState world = level.getBlockState(p.pos());
+            if (needsClear(world, p.state()) && !obstructed(level, p.pos(), world) && free(p.pos(), who, now)) {
+                best = p.pos();
+                bestY = p.pos().getY();
+            }
+        }
+        return best;
+    }
+
+    /** The next block to place, in build order, among those the builder can pay for. */
+    public Blueprint.Placement nextPlace(ServerLevel level, UUID who, long now, Predicate<Item> affordable) {
+        List<Blueprint.Placement> list = placements();
+        if (list == null) return null;
+        for (Blueprint.Placement p : list) {
+            if (p.companion()) continue;
+            BlockState world = level.getBlockState(p.pos());
+            if (!needsPlace(world, p.state()) || needsClear(world, p.state())) continue;
+            if (!free(p.pos(), who, now)) continue;
+            Item cost = Blueprint.costOf(p.state());
+            if (cost == Items.AIR || affordable.test(cost)) return p;
+        }
+        return null;
+    }
+
+    /** Materials still to be spent. */
+    public Map<Item, Integer> remainingCost(ServerLevel level) {
+        Map<Item, Integer> out = new LinkedHashMap<>();
+        List<Blueprint.Placement> list = placements();
+        if (list == null) return out;
+        for (Blueprint.Placement p : list) {
+            if (p.companion()) continue;
+            BlockState world = level.getBlockState(p.pos());
+            if (!needsPlace(world, p.state())) continue;
+            if (!world.canBeReplaced() && obstructed(level, p.pos(), world)) continue;
+            Item cost = Blueprint.costOf(p.state());
+            if (cost != Items.AIR) out.merge(cost, 1, Integer::sum);
+        }
+        return out;
+    }
+
+    /** True when every block that can be built has been. */
+    public boolean isComplete(ServerLevel level) {
+        List<Blueprint.Placement> list = placements();
+        if (list == null) return true;
+        for (Blueprint.Placement p : list) {
+            BlockState world = level.getBlockState(p.pos());
+            if (obstructed(level, p.pos(), world) && !world.canBeReplaced()) continue;
+            if (needsClear(world, p.state())) return false;
+            if (!p.companion() && needsPlace(world, p.state())) return false;
+        }
+        return true;
+    }
+
+    /** Share of the blueprint already standing, 0–100. */
+    public int progress(ServerLevel level) {
+        List<Blueprint.Placement> list = placements();
+        if (list == null || list.isEmpty()) return 100;
+        int done = 0;
+        for (Blueprint.Placement p : list) {
+            BlockState world = level.getBlockState(p.pos());
+            if (!needsClear(world, p.state()) && !needsPlace(world, p.state())) done++;
+        }
+        return done * 100 / list.size();
+    }
+
+    /** Puts {@code p} into the world, with its other half if it has one. */
+    public static void place(ServerLevel level, Blueprint.Placement p) {
+        BlockState s = p.state();
+        BlockPos pos = p.pos();
+        if (s.getBlock() instanceof LiquidBlock) {
+            level.setBlock(pos, s.getFluidState().createLegacyBlock(), Block.UPDATE_ALL);
+            return;
+        }
+        level.setBlock(pos, s, Block.UPDATE_ALL);
+        if (s.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+            level.setBlock(pos.above(), s.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
+        } else if (s.hasProperty(BlockStateProperties.BED_PART)) {
+            Direction facing = s.getValue(BlockStateProperties.HORIZONTAL_FACING);
+            level.setBlock(pos.relative(facing), s.setValue(BlockStateProperties.BED_PART, BedPart.HEAD), Block.UPDATE_ALL);
+        } else {
+            BlockState shaped = Block.updateFromNeighbourShapes(s, level, pos);
+            if (!shaped.isAir() && shaped != s) level.setBlock(pos, shaped, Block.UPDATE_ALL);
+        }
+        if (s.is(Blocks.FARMLAND) && !level.getBlockState(pos).is(Blocks.FARMLAND)) {
+            level.setBlock(pos, s, Block.UPDATE_ALL);
+        }
+    }
+
+    CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("id", id);
+        tag.putString("blueprint", blueprintId);
+        tag.putLong("origin", origin.asLong());
+        tag.putString("rotation", rotation.name());
+        return tag;
+    }
+
+    static ConstructionOrder load(CompoundTag tag) {
+        Rotation rot;
+        try {
+            rot = Rotation.valueOf(tag.getString("rotation"));
+        } catch (IllegalArgumentException e) {
+            rot = Rotation.NONE;
+        }
+        return new ConstructionOrder(tag.getInt("id"), tag.getString("blueprint"), BlockPos.of(tag.getLong("origin")), rot);
+    }
+}

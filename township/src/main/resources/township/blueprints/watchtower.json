@@ -1,0 +1,23 @@
+{
+  "name": "Watchtower",
+  "description": "A spruce lookout with a ladder and a railed platform, lit at the corners.",
+  "palette": {
+    "c": "minecraft:cobblestone",
+    "L": "minecraft:spruce_log",
+    "P": "minecraft:spruce_planks",
+    "A": "minecraft:ladder[facing=south]",
+    "f": "minecraft:spruce_fence",
+    "t": "minecraft:torch"
+  },
+  "layers": [
+    ["ccccc", "ccccc", "ccccc", "ccccc", "ccccc"],
+    ["L P L", "  A  ", "     ", "     ", "L   L"],
+    ["L P L", "  A  ", "     ", "     ", "L   L"],
+    ["L P L", "  A  ", "     ", "     ", "L   L"],
+    ["L P L", "  A  ", "     ", "     ", "L   L"],
+    ["L P L", "  A  ", "     ", "     ", "L   L"],
+    ["PPPPP", "PPAPP", "PPPPP", "PPPPP", "PPPPP"],
+    ["fffff", "f...f", "f...f", "f...f", "fffff"],
+    ["t   t", "     ", "     ", "     ", "t   t"]
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "Animal Pen",
+  "description": "A fenced paddock with a gate. Mark it as a pasture and hire a herder.",
+  "palette": {
+    "f": "minecraft:oak_fence",
+    "g": "minecraft:oak_fence_gate[facing=south]",
+    "t": "minecraft:torch"
+  },
+  "layers": [
+    ["         ", "         ", "         ", "         ", "         ", "         ", "         ", "         ", "         "],
+    ["fffffffff", "f       f", "f       f", "f       f", "f       f", "f       f", "f       f", "f       f", "ffffgffff"],
+    ["t       t", "         ", "         ", "         ", "         ", "         ", "         ", "         ", "t       t"]
+  ]
+}

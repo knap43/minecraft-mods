@@ -1,0 +1,10 @@
+{
+  "name": "Lamp Post",
+  "description": "A lantern on a post, to keep the streets lit and the monsters away.",
+  "palette": {
+    "w": "minecraft:cobblestone_wall",
+    "f": "minecraft:oak_fence",
+    "N": "minecraft:lantern[hanging=false]"
+  },
+  "layers": [[" "], ["w"], ["f"], ["f"], ["N"]]
+}

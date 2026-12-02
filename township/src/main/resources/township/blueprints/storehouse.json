@@ -1,0 +1,18 @@
+{
+  "name": "Storehouse",
+  "description": "An open-fronted shed of chests and barrels. Build it within 12 blocks of the town hall to add to the stockpile.",
+  "palette": {
+    "c": "minecraft:cobblestone",
+    "L": "minecraft:spruce_log",
+    "P": "minecraft:spruce_planks",
+    "C": "minecraft:chest[facing=south,type=single]",
+    "B": "minecraft:barrel[facing=up]",
+    "H": "minecraft:spruce_slab[type=bottom]"
+  },
+  "layers": [
+    ["ccccc", "ccccc", "ccccc", "ccccc", "ccccc", "     "],
+    ["LPPPL", "PCCCP", "PB.BP", "PB.BP", "L...L", "     "],
+    ["LPPPL", "P...P", "P...P", "P...P", "L...L", "     "],
+    ["HHHHH", "HHHHH", "HHHHH", "HHHHH", "HHHHH", "HHHHH"]
+  ]
+}

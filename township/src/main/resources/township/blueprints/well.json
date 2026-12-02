@@ -1,0 +1,17 @@
+{
+  "name": "Well",
+  "description": "A cobblestone well under a little oak roof — a fine heart for a village square.",
+  "palette": {
+    "C": "minecraft:cobblestone",
+    "W": "minecraft:water",
+    "f": "minecraft:oak_fence",
+    "H": "minecraft:oak_slab[type=bottom]"
+  },
+  "layers": [
+    ["CCCCC", "CCCCC", "CCWCC", "CCCCC", "CCCCC"],
+    ["CCCCC", "C...C", "C...C", "C...C", "CCCCC"],
+    ["f   f", "     ", "     ", "     ", "f   f"],
+    ["f   f", "     ", "     ", "     ", "f   f"],
+    ["HHHHH", "HHHHH", "HHHHH", "HHHHH", "HHHHH"]
+  ]
+}

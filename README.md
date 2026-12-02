@@ -2,6 +2,7 @@
 
 | Mod | Loader | Minecraft | Summary |
 |---|---|---|---|
+| [Township](township/) | NeoForge | 1.21.1 | City-builder villager management: hire villagers to build, chop, mine, farm, herd and fish; human villagers and a character creator |
 | [Help Wanted](help-wanted/) | NeoForge | 1.21.1 | A notice board that draws an unemployed villager to your base every few days |
 | [Arrow Utilities](arrow-utilities/) | NeoForge | 1.21.1 | Arrows stay lodged in mobs and drop when they die; 2D Projectiles–compatible |
 | [Reverse Wheel](reverse-wheel/) | NeoForge | 1.21.1 | Mouse wheel scrolls the hotbar the other way (client-only) |

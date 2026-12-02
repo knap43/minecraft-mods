@@ -1,0 +1,18 @@
+{
+  "name": "Farm Plot",
+  "description": "Seven by seven of farmland around a water well, framed in oak. Mark it as a farm field for a farmer.",
+  "palette": {
+    "O": "minecraft:oak_log",
+    "L": "minecraft:oak_log[axis=x]",
+    "l": "minecraft:oak_log[axis=z]",
+    "F": "minecraft:farmland",
+    "W": "minecraft:water",
+    "f": "minecraft:oak_fence",
+    "t": "minecraft:torch"
+  },
+  "layers": [
+    ["OLLLLLLLO", "lFFFFFFFl", "lFFFFFFFl", "lFFFFFFFl", "lFFFWFFFl", "lFFFFFFFl", "lFFFFFFFl", "lFFFFFFFl", "OLLLLLLLO"],
+    ["f       f", " ....... ", " ....... ", " ....... ", " ....... ", " ....... ", " ....... ", " ....... ", "f       f"],
+    ["t       t", "         ", "         ", "         ", "         ", "         ", "         ", "         ", "t       t"]
+  ]
+}
