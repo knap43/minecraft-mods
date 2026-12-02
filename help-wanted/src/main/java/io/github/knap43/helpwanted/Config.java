@@ -14,6 +14,10 @@ public final class Config {
             .comment("How far (in blocks) from the board to look for an unclaimed bed.")
             .defineInRange("bedSearchRadius", 48, 8, 128);
 
+    public static final ModConfigSpec.BooleanValue USE_MCA_VILLAGERS = BUILDER
+            .comment("When Minecraft Comes Alive is installed, send MCA villagers instead of vanilla ones.")
+            .define("useMcaVillagers", true);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     public static long intervalTicks() {

@@ -4,9 +4,11 @@ import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -23,6 +25,7 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.Direction;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.event.EventHooks;
 
 public class HelpWantedBoardBlockEntity extends BlockEntity {
@@ -93,7 +96,7 @@ public class HelpWantedBoardBlockEntity extends BlockEntity {
         if (spot.isEmpty()) {
             return false;
         }
-        Villager villager = EntityType.VILLAGER.create(level);
+        Villager villager = createVillager(level);
         if (villager == null) {
             return false;
         }
@@ -109,6 +112,25 @@ public class HelpWantedBoardBlockEntity extends BlockEntity {
                 villager.getX(), villager.getY() + 1.0, villager.getZ(), 12, 0.4, 0.6, 0.4, 0.0);
         level.playSound(null, at, SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.0F);
         return true;
+    }
+
+    private static final ResourceLocation MCA_MALE = ResourceLocation.fromNamespaceAndPath("mca", "male_villager");
+    private static final ResourceLocation MCA_FEMALE = ResourceLocation.fromNamespaceAndPath("mca", "female_villager");
+
+    /**
+     * A Minecraft Comes Alive villager of random gender when that mod is installed (and allowed by the
+     * config), otherwise a vanilla one. MCA's villagers extend {@link Villager}, so no compile-time
+     * dependency is needed: MCA gives them a name, looks and family in its own finalizeSpawn.
+     */
+    private static Villager createVillager(ServerLevel level) {
+        if (Config.USE_MCA_VILLAGERS.get() && ModList.get().isLoaded("mca")) {
+            ResourceLocation id = level.random.nextBoolean() ? MCA_MALE : MCA_FEMALE;
+            Optional<EntityType<?>> type = BuiltInRegistries.ENTITY_TYPE.getOptional(id);
+            if (type.isPresent() && type.get().create(level) instanceof Villager mca) {
+                return mca;
+            }
+        }
+        return EntityType.VILLAGER.create(level);
     }
 
     /** A standable, unobstructed spot a few blocks from the board, close to its height. */
