@@ -1,7 +1,6 @@
 package io.github.knap43.township.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import io.github.knap43.township.appearance.Appearance;
 import io.github.knap43.township.appearance.Names;
 import io.github.knap43.township.appearance.VillagerLooks;
 import net.minecraft.client.Minecraft;
@@ -33,8 +32,7 @@ public class HumanVillagerRenderer extends HumanoidMobRenderer<Villager, PlayerM
 
     @Override
     public ResourceLocation getTextureLocation(Villager villager) {
-        Appearance a = ClientLooks.villager(villager);
-        return SkinFactory.texture(a);
+        return ClientLooks.villager(villager).texture();
     }
 
     @Override

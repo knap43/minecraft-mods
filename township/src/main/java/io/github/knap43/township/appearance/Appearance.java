@@ -12,23 +12,28 @@ import java.util.Random;
  * {@link Palettes}, so an appearance is tiny to store and send, and textures are generated from it.
  */
 public record Appearance(boolean slim, int skin, int hairStyle, int hairColor, int eyeColor, int beard,
-                         int outfit, int shirt, int pants, int accent) {
+                         int outfit, int shirt, int pants, int accent,
+                         int packSkin, int packFace, int packHair, int packClothing) {
 
-    /** Field names in creator order; index 0 is the body shape. */
-    public static final int FIELDS = 10;
+    /** Number of fields; index 0 is the body shape. */
+    public static final int FIELDS = 14;
+    /** Fields from here on pick textures from an MCA skin pack; they wrap around whatever the pack holds. */
+    public static final int PACK_FIELDS = 10;
+    private static final int PACK_MAX = 4095;
 
     public static final StreamCodec<ByteBuf, Appearance> STREAM_CODEC = StreamCodec.of(
             (buf, a) -> {
-                for (int v : a.toArray()) buf.writeByte(v);
+                for (int v : a.toArray()) net.minecraft.network.VarInt.write(buf, v);
             },
             buf -> {
                 int[] v = new int[FIELDS];
-                for (int i = 0; i < FIELDS; i++) v[i] = buf.readByte();
+                for (int i = 0; i < FIELDS; i++) v[i] = net.minecraft.network.VarInt.read(buf);
                 return fromArray(v);
             });
 
     public int[] toArray() {
-        return new int[]{slim ? 1 : 0, skin, hairStyle, hairColor, eyeColor, beard, outfit, shirt, pants, accent};
+        return new int[]{slim ? 1 : 0, skin, hairStyle, hairColor, eyeColor, beard, outfit, shirt, pants, accent,
+                packSkin, packFace, packHair, packClothing};
     }
 
     public static Appearance fromArray(int[] v) {
@@ -41,7 +46,11 @@ public record Appearance(boolean slim, int skin, int hairStyle, int hairColor, i
                 Mth.clamp(v[6], 0, Palettes.OUTFITS.length - 1),
                 Mth.clamp(v[7], 0, Palettes.CLOTH.length - 1),
                 Mth.clamp(v[8], 0, Palettes.CLOTH.length - 1),
-                Mth.clamp(v[9], 0, Palettes.CLOTH.length - 1));
+                Mth.clamp(v[9], 0, Palettes.CLOTH.length - 1),
+                Mth.clamp(v[10], 0, PACK_MAX),
+                Mth.clamp(v[11], 0, PACK_MAX),
+                Mth.clamp(v[12], 0, PACK_MAX),
+                Mth.clamp(v[13], 0, PACK_MAX));
     }
 
     /** Number of choices for each field, in {@link #toArray()} order. */
@@ -54,13 +63,14 @@ public record Appearance(boolean slim, int skin, int hairStyle, int hairColor, i
             case 4 -> Palettes.EYES.length;
             case 5 -> Palettes.BEARDS.length;
             case 6 -> Palettes.OUTFITS.length;
-            default -> Palettes.CLOTH.length;
+            case 7, 8, 9 -> Palettes.CLOTH.length;
+            default -> PACK_MAX + 1;
         };
     }
 
     public String key() {
         StringBuilder sb = new StringBuilder();
-        for (int v : toArray()) sb.append(Character.forDigit(v, 36));
+        for (int v : toArray()) sb.append(Integer.toString(v, 36)).append('.');
         return sb.toString();
     }
 
@@ -72,8 +82,8 @@ public record Appearance(boolean slim, int skin, int hairStyle, int hairColor, i
 
     public static Appearance load(CompoundTag tag) {
         int[] v = tag.getIntArray("fields");
-        if (v.length != FIELDS) return random(new Random(), null);
-        return fromArray(v);
+        if (v.length < PACK_FIELDS) return random(new Random(), null);
+        return fromArray(java.util.Arrays.copyOf(v, FIELDS));
     }
 
     /** A plausible random look. {@code slim} null picks the body shape at random too. */
@@ -98,7 +108,8 @@ public record Appearance(boolean slim, int skin, int hairStyle, int hairColor, i
         int shirt = r.nextInt(Palettes.CLOTH.length);
         int pants = pick(r, new int[]{2, 3, 4, 5, 13, 1});
         int accent = r.nextInt(Palettes.CLOTH.length);
-        return new Appearance(s, skin, hairStyle, hairColor, eyes, beard, outfit, shirt, pants, accent);
+        return new Appearance(s, skin, hairStyle, hairColor, eyes, beard, outfit, shirt, pants, accent,
+                r.nextInt(1000), r.nextInt(1000), r.nextInt(1000), r.nextInt(1000));
     }
 
     static int pick(Random r, int[] options) {

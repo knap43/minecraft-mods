@@ -30,7 +30,12 @@
 
   "screen.township.creator": "Create Your Character",
   "screen.township.creator_hint": "You can change this later with /township appearance",
+  "screen.township.creator_pack": "Using the MCA skin pack's skins, faces, hair and clothes",
   "screen.township.creator.body": "Body",
+  "screen.township.creator.gender": "Body",
+  "screen.township.creator.skin_texture": "Skin",
+  "screen.township.creator.face": "Face",
+  "screen.township.creator.clothing": "Clothing",
   "screen.township.creator.skin": "Skin tone",
   "screen.township.creator.hair_style": "Hair style",
   "screen.township.creator.hair_colour": "Hair colour",

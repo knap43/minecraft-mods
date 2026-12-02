@@ -1,7 +1,6 @@
 package io.github.knap43.township.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import io.github.knap43.township.appearance.VillagerLooks;
 import io.github.knap43.township.blueprint.Blueprint;
 import io.github.knap43.township.blueprint.Blueprints;
 import io.github.knap43.township.network.TownSnapshot;
@@ -228,7 +227,7 @@ public class TownHallScreen extends Screen {
         for (int i = 0; i < visibleRows() && scroll + i < rows.size(); i++) {
             TownSnapshot.WorkerRow w = rows.get(scroll + i);
             int y = listTop() + i * ROW;
-            ResourceLocation skin = SkinFactory.texture(VillagerLooks.of(w.uuid(), w.profession()));
+            ResourceLocation skin = ClientLooks.villager(w.uuid(), w.profession(), false).texture();
             RenderSystem.enableBlend();
             g.blit(skin, left + 10, y + 2, 16, 16, 8, 8, 8, 8, 64, 64);
             g.blit(skin, left + 10, y + 2, 16, 16, 40, 8, 8, 8, 64, 64);

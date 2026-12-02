@@ -35,6 +35,17 @@ Villagers are drawn with the player model and a generated skin: body shape, skin
 
 The **character creator** opens the first time you join a world. It offers the same choices and shows them live on your character. **Keep my skin** keeps your usual Minecraft skin. You can reopen it any time with `/township appearance`. Everyone on a server sees each other's chosen looks.
 
+### MCA skin packs
+
+Township can use skin packs made for Minecraft Comes Alive, such as *Vanilla Medieval*, and MCA itself doesn't need to be installed. Enable the pack as an ordinary resource pack; Township picks up its `assets/mca/skins` layers automatically. Villagers are then put together the way MCA does it:
+
+- **Skin:** one of the pack's base skins, tinted from its `villager_skin.png` colour map.
+- **Face:** the irises take the villager's eye colour.
+- **Clothing:** the pack's outfit for the villager's profession and gender. Children wear its children's clothes, and professions the pack doesn't cover get everyday clothes.
+- **Hair:** tinted to the hair colour.
+
+The character creator then offers the pack's skins, faces, hair and outfits, along with skin tone, hair colour and eye colour. Without such a pack, Township draws its own skins as above.
+
 ## Build & run (Arch)
 
 ```fish
