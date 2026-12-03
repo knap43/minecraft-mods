@@ -186,15 +186,26 @@ public final class Crafting {
                 if (opensOut) return;
             }
         }
-        closed.addAll(group);
+        // Mods add loops of their own: Terralith turns stone slabs back into cobblestone, closing
+        // cobblestone → stone → slab → cobblestone. A loop holding a natural material is made from
+        // it; otherwise its loose members (coal, raw iron) are the raw ones, not their blocks.
+        for (Item m : group) if (isNatural(m)) return;
+        List<Item> loose = new ArrayList<>();
+        for (Item m : group) if (!(m instanceof BlockItem)) loose.add(m);
+        closed.addAll(loose.isEmpty() ? group : loose);
     }
 
     // ---- raw materials -------------------------------------------------------------------------
 
     public boolean isRaw(Item item) {
-        if (!byOutput.containsKey(item) || closed.contains(item)) return true;
+        return isNatural(item) || !byOutput.containsKey(item) || closed.contains(item);
+    }
+
+    /** Gathered from the land whatever recipes say: logs, wool, cobbles, natural stone, soil and sand. */
+    private static boolean isNatural(Item item) {
         ItemStack s = new ItemStack(item);
-        if (s.is(ItemTags.LOGS) || s.is(ItemTags.WOOL) || s.is(ItemTags.LEAVES) || s.is(ItemTags.SAPLINGS)) return true;
+        if (s.is(ItemTags.LOGS) || s.is(ItemTags.WOOL) || s.is(ItemTags.LEAVES) || s.is(ItemTags.SAPLINGS)
+                || s.is(ItemTags.STONE_CRAFTING_MATERIALS) || s.is(Tags.Items.COBBLESTONES)) return true;
         if (item instanceof BlockItem bi) {
             BlockState b = bi.getBlock().defaultBlockState();
             // Stone and deepslate are mined as cobbles and smelted back, so they are not raw.
