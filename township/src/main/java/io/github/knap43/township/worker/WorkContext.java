@@ -145,10 +145,23 @@ public final class WorkContext {
         }
     }
 
+    /**
+     * Moves the worker to the standable spot nearest {@code target}, looking a little further out if
+     * nothing is right beside it. If there is nowhere to stand near it at all, the worker stays put.
+     */
     public void teleportNear(BlockPos target) {
+        BlockPos best = nearestStandable(target, 2, 3, 2);
+        if (best == null) best = nearestStandable(target, 5, 6, 3);
+        if (best == null) return;
+        villager.getNavigation().stop();
+        villager.teleportTo(best.getX() + 0.5, best.getY(), best.getZ() + 0.5);
+    }
+
+    @Nullable
+    private BlockPos nearestStandable(BlockPos target, int across, int down, int up) {
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
-        for (BlockPos p : BlockPos.betweenClosed(target.offset(-2, -3, -2), target.offset(2, 2, 2))) {
+        for (BlockPos p : BlockPos.betweenClosed(target.offset(-across, -down, -across), target.offset(across, up, across))) {
             if (!standable(p)) continue;
             double d = p.distSqr(target);
             if (d < bestDist) {
@@ -156,12 +169,7 @@ public final class WorkContext {
                 best = p.immutable();
             }
         }
-        if (best == null) {
-            best = target.above();
-            while (!standable(best) && best.getY() < level.getMaxBuildHeight()) best = best.above();
-        }
-        villager.getNavigation().stop();
-        villager.teleportTo(best.getX() + 0.5, best.getY(), best.getZ() + 0.5);
+        return best;
     }
 
     private boolean standable(BlockPos p) {

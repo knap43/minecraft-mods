@@ -7,7 +7,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.ScaffoldingBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -114,8 +117,14 @@ final class MinerJob implements JobBehavior {
         return best;
     }
 
+    /**
+     * Solid ground worth digging. Anything that can be walked through is left alone: torches and
+     * lanterns lighting the pit, ladders, scaffolding and rails leading into it, and plants.
+     */
     private static boolean minable(WorkContext c, BlockPos p, BlockState s) {
-        return !s.isAir() && !(s.getBlock() instanceof LiquidBlock) && !ConstructionOrder.obstructed(c.level, p, s);
+        if (s.isAir() || s.getBlock() instanceof LiquidBlock || ConstructionOrder.obstructed(c.level, p, s)) return false;
+        if (s.getCollisionShape(c.level, p).isEmpty()) return false;
+        return !s.is(BlockTags.CLIMBABLE) && !(s.getBlock() instanceof LanternBlock) && !(s.getBlock() instanceof ScaffoldingBlock);
     }
 
     /** Makes sure this layer's stair block is solid stone that will not fall. */
