@@ -1,16 +1,13 @@
 package io.github.knap43.township.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import io.github.knap43.township.appearance.Names;
 import io.github.knap43.township.appearance.VillagerLooks;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import io.github.knap43.township.Township;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.npc.Villager;
 
@@ -43,18 +40,5 @@ public class HumanVillagerRenderer extends HumanoidMobRenderer<Villager, PlayerM
     protected void scale(Villager villager, PoseStack pose, float partialTick) {
         float s = 0.9375F * VillagerLooks.heightScale(villager.getUUID());
         pose.scale(s, s, s);
-    }
-
-    @Override
-    protected boolean shouldShowName(Villager villager) {
-        if (super.shouldShowName(villager)) return true;
-        Minecraft mc = Minecraft.getInstance();
-        return Minecraft.renderNames() && mc.crosshairPickEntity == villager && villager.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition()) < 100;
-    }
-
-    @Override
-    protected void renderNameTag(Villager villager, Component name, PoseStack pose, MultiBufferSource buffers, int light, float partialTick) {
-        Component shown = villager.hasCustomName() ? name : Component.literal(Names.of(villager.getUUID()));
-        super.renderNameTag(villager, shown, pose, buffers, light, partialTick);
     }
 }

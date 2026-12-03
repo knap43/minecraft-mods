@@ -31,7 +31,7 @@ Cottage, Storehouse, Farm Plot, Well, Animal Pen, Watchtower, Lamp Post, Road. T
 
 ## Looks
 
-Villagers are drawn with the player model and a generated skin: body shape, skin tone, hair style and colour, eye colour, facial hair and clothes. Each villager's look and name come from its UUID, so every client sees the same person without any syncing. Their profession decides their working clothes, such as the librarian's red robe, the butcher's white apron or the farmer's tunic. Look straight at a villager to see their name.
+Villagers are drawn with the player model and a generated skin: body shape, skin tone, hair style and colour, eye colour, facial hair and clothes. Each villager's look and name come from its UUID, so every client sees the same person without any syncing. Their profession decides their working clothes, such as the librarian's red robe, the butcher's white apron or the farmer's tunic.
 
 The **character creator** opens the first time you join a world. It offers the same choices and shows them live on your character. **Keep my skin** keeps your usual Minecraft skin. You can reopen it any time with `/township appearance`. Everyone on a server sees each other's chosen looks.
 
