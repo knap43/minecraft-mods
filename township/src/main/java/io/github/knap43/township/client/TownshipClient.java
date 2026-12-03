@@ -1,6 +1,7 @@
 package io.github.knap43.township.client;
 
 import io.github.knap43.township.Township;
+import io.github.knap43.township.crafting.Crafting;
 import io.github.knap43.township.mixin.client.LivingEntityRendererAccessor;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -14,6 +15,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RecipesUpdatedEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -27,6 +29,7 @@ public final class TownshipClient {
         modBus.addListener(TownshipClient::players);
         NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> WorldPreviews.render(e));
         NeoForge.EVENT_BUS.addListener(VillagerVoices::onSound);
+        NeoForge.EVENT_BUS.addListener((RecipesUpdatedEvent e) -> Crafting.forget(e.getRecipeManager()));
     }
 
     /** Villagers and players get a player-shaped model with the outer skin layers fused to the limbs. */

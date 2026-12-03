@@ -27,6 +27,10 @@ Sites must lie within 128 blocks of the hall and be at most 64 blocks across. Wo
 
 ## Blueprints
 
+**Materials.** A blueprint's tooltip lists its raw materials, such as logs, cobblestone, andesite, wool, raw iron and coal. Builders use ready-made blocks from the stockpile when there are any. Anything else they make themselves from raw materials, following the game's own recipes: crafting, stonecutting and smelting, done on the spot with no furnace or fuel. They don't use recipes that recycle tools or armour or that smelt ore blocks.
+
+**Wood.** Wood types are interchangeable. When a builder starts an order, it picks the wood the stockpile holds most of, and every wooden block in the building is made of that wood. If the design calls for oak fences and spruce planks but the chests hold birch, the result is birch fences and birch planks. Crimson and warped woods swap logs for stems, and bamboo uses bamboo blocks. Until a wood is chosen, the town hall asks for "Logs (any wood)".
+
 Cottage, Storehouse, Farm Plot, Well, Animal Pen, Watchtower, Lamp Post, Road, Stone Road, Wooden Bridge, Stone Bridge.
 
 **Bridges** are 15 blocks long and start where you click. Stand on the bank facing across, and use the plan on the last block of the bank; the bridge reaches away from you to the far side. Its deck is level with the block you click, and its piers go three blocks down into the water. For a wider river, place a second bridge starting where the first one ends.

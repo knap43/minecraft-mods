@@ -2,6 +2,7 @@ package io.github.knap43.township.town;
 
 import io.github.knap43.township.blueprint.Blueprint;
 import io.github.knap43.township.blueprint.Blueprints;
+import io.github.knap43.township.crafting.Woods;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -18,12 +19,15 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
+
+import org.jetbrains.annotations.Nullable;
 
 /** A blueprint placed in the world, waiting for builders. */
 public final class ConstructionOrder {
@@ -37,6 +41,11 @@ public final class ConstructionOrder {
     public final BlockPos origin;
     public final Rotation rotation;
     private List<Blueprint.Placement> placements;
+    /** The one wood the whole building is made of, once a builder has chosen it from the stockpile. */
+    @Nullable
+    private String wood;
+    @Nullable
+    private Boolean wooden;
     private final Map<BlockPos, Claim> claims = new HashMap<>();
 
     public ConstructionOrder(int id, String blueprintId, BlockPos origin, Rotation rotation) {
@@ -55,14 +64,47 @@ public final class ConstructionOrder {
         return b == null ? blueprintId : b.name;
     }
 
-    /** All placements, or null if the blueprint no longer exists. */
+    /** All placements, with wooden blocks in the chosen wood, or null if the blueprint no longer exists. */
     public List<Blueprint.Placement> placements() {
         if (placements == null) {
             Blueprint b = blueprint();
             if (b == null) return null;
-            placements = b.place(origin, rotation);
+            List<Blueprint.Placement> list = b.place(origin, rotation);
+            if (wood != null) {
+                List<Blueprint.Placement> mapped = new ArrayList<>(list.size());
+                for (Blueprint.Placement p : list) {
+                    mapped.add(new Blueprint.Placement(p.pos(), Woods.remap(p.state(), wood), p.late(), p.companion()));
+                }
+                list = mapped;
+            }
+            placements = list;
         }
         return placements;
+    }
+
+    @Nullable
+    public String wood() {
+        return wood;
+    }
+
+    /** True while the building has wooden parts and no wood has been chosen for them yet. */
+    public boolean needsWood() {
+        if (wood != null) return false;
+        if (wooden == null) {
+            wooden = false;
+            List<Blueprint.Placement> list = placements();
+            if (list != null) for (Blueprint.Placement p : list) if (isWooden(p.state())) wooden = true;
+        }
+        return wooden;
+    }
+
+    public void chooseWood(String wood) {
+        this.wood = wood;
+        this.placements = null;
+    }
+
+    private static boolean isWooden(BlockState state) {
+        return !state.isAir() && Woods.woodOf(state.getBlock()) != null;
     }
 
     /** Blocks the builders must leave alone: containers and the like, and anything unbreakable. */
@@ -119,6 +161,8 @@ public final class ConstructionOrder {
             BlockState world = level.getBlockState(p.pos());
             if (!needsPlace(world, p.state()) || needsClear(world, p.state())) continue;
             if (!free(p.pos(), who, now)) continue;
+            // Wooden parts wait until the building's wood is settled, so it stays all one wood.
+            if (wood == null && isWooden(p.state())) continue;
             Item cost = Blueprint.costOf(p.state());
             if (cost == Items.AIR || affordable.test(cost)) return p;
         }
@@ -195,6 +239,7 @@ public final class ConstructionOrder {
         tag.putString("blueprint", blueprintId);
         tag.putLong("origin", origin.asLong());
         tag.putString("rotation", rotation.name());
+        if (wood != null) tag.putString("wood", wood);
         return tag;
     }
 
@@ -205,6 +250,8 @@ public final class ConstructionOrder {
         } catch (IllegalArgumentException e) {
             rot = Rotation.NONE;
         }
-        return new ConstructionOrder(tag.getInt("id"), tag.getString("blueprint"), BlockPos.of(tag.getLong("origin")), rot);
+        ConstructionOrder order = new ConstructionOrder(tag.getInt("id"), tag.getString("blueprint"), BlockPos.of(tag.getLong("origin")), rot);
+        if (tag.contains("wood") && Woods.ALL.contains(tag.getString("wood"))) order.wood = tag.getString("wood");
+        return order;
     }
 }

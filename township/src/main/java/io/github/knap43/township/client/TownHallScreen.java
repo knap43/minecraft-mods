@@ -2,6 +2,7 @@ package io.github.knap43.township.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.github.knap43.township.blueprint.Blueprint;
+import io.github.knap43.township.crafting.Crafting;
 import io.github.knap43.township.blueprint.Blueprints;
 import io.github.knap43.township.network.TownSnapshot;
 import io.github.knap43.township.network.TownshipNetwork.TownAction;
@@ -32,6 +33,7 @@ public class TownHallScreen extends Screen {
     private static final String[] TABS = {"workers", "sites", "construction", "storage"};
 
     private TownSnapshot snap;
+    private final Map<String, Map<Item, Integer>> rawCache = new java.util.HashMap<>();
     private int tab, scroll, newSiteType, refreshTimer;
     private int left, top;
 
@@ -293,11 +295,21 @@ public class TownHallScreen extends Screen {
         if (hovered != null) {
             List<Component> lines = new ArrayList<>();
             lines.add(Component.translatable("screen.township.materials").withStyle(ChatFormatting.GOLD));
-            for (Map.Entry<Item, Integer> e : hovered.materials().entrySet()) {
-                lines.add(Component.literal(e.getValue() + " × ").append(new ItemStack(e.getKey()).getHoverName()));
+            for (Map.Entry<Item, Integer> e : rawMaterials(hovered).entrySet()) {
+                lines.add(Component.literal(e.getValue() + " × ").append(Crafting.label(e.getKey(), true)));
             }
+            lines.add(Component.translatable("screen.township.materials_hint").withStyle(ChatFormatting.DARK_GRAY));
             g.renderComponentTooltip(font, lines, mouseX, mouseY);
         }
+    }
+
+    /** A blueprint's materials broken down to raw ones, worked out once per screen. */
+    private Map<Item, Integer> rawMaterials(Blueprint b) {
+        return rawCache.computeIfAbsent(b.id, id -> {
+            if (minecraft == null || minecraft.level == null) return b.materials();
+            Crafting recipes = Crafting.of(minecraft.level.getRecipeManager(), minecraft.level.registryAccess());
+            return recipes.raw(b.materials(), true);
+        });
     }
 
     private void renderStorage(GuiGraphics g, int mouseX, int mouseY) {

@@ -4,6 +4,7 @@ import io.github.knap43.township.Township;
 import io.github.knap43.township.TownshipRegistry;
 import io.github.knap43.township.appearance.Names;
 import io.github.knap43.township.blueprint.Blueprints;
+import io.github.knap43.township.crafting.Crafting;
 import io.github.knap43.township.network.TownSnapshot;
 import io.github.knap43.township.network.TownshipNetwork.TownAction;
 import io.github.knap43.township.worker.Job;
@@ -205,20 +206,11 @@ public final class TownActions {
 
         Map<Item, Integer> stock = hall.stock(level);
         List<TownSnapshot.OrderRow> orders = new ArrayList<>();
+        Crafting recipes = Crafting.of(level.getRecipeManager(), level.registryAccess());
         for (ConstructionOrder o : hall.orders()) {
-            StringBuilder need = new StringBuilder();
-            int shown = 0;
-            for (Map.Entry<Item, Integer> e : o.remainingCost(level).entrySet()) {
-                int lack = e.getValue() - stock.getOrDefault(e.getKey(), 0);
-                if (lack <= 0) continue;
-                if (shown++ == 3) {
-                    need.append(", …");
-                    break;
-                }
-                if (need.length() > 0) need.append(", ");
-                need.append(lack).append(' ').append(new ItemStack(e.getKey()).getHoverName().getString());
-            }
-            String status = need.length() == 0 ? "Materials in stock" : "Short of " + need;
+            boolean pooled = o.wood() == null;
+            Map<Item, Integer> lack = recipes.shortfall(o.remainingCost(level), stock, pooled);
+            String status = lack.isEmpty() ? "Materials in stock" : "Short of " + Crafting.describe(lack, pooled, 3);
             orders.add(new TownSnapshot.OrderRow(o.id, o.blueprintId, o.progress(level), status));
         }
 
