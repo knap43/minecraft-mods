@@ -2,7 +2,10 @@ package io.github.knap43.township;
 
 import io.github.knap43.township.appearance.PlayerLook;
 import io.github.knap43.township.network.TownshipNetwork;
+import io.github.knap43.township.worker.Job;
 import io.github.knap43.township.worker.WorkerData;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.npc.Villager;
@@ -10,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -40,6 +44,15 @@ public final class ServerEvents {
     @SubscribeEvent
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) PacketDistributor.sendToAllPlayers(TownshipNetwork.syncOf(player));
+    }
+
+    /** Miners shrug off falls into their pit and blocks shifting onto them. */
+    @SubscribeEvent
+    public static void onIncomingDamage(LivingIncomingDamageEvent event) {
+        if (!(event.getEntity() instanceof Villager v) || v.level().isClientSide || !v.hasData(TownshipRegistry.WORKER)) return;
+        WorkerData d = v.getData(TownshipRegistry.WORKER);
+        if (!d.hired() || d.job != Job.MINER) return;
+        if (event.getSource().is(DamageTypeTags.IS_FALL) || event.getSource().is(DamageTypes.IN_WALL)) event.setCanceled(true);
     }
 
     @SubscribeEvent

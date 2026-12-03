@@ -11,6 +11,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.ScaffoldingBlock;
+import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -23,6 +24,8 @@ import net.minecraft.world.level.block.state.BlockState;
 final class MinerJob implements JobBehavior {
     private static final ItemStack PICK = new ItemStack(Items.IRON_PICKAXE);
     static final int DEPTH = 82;
+    /** A ring of torches on every this-many layers. */
+    private static final int TORCH_EVERY = 5;
 
     private BlockPos target;
     private int timer, total;
@@ -56,6 +59,7 @@ final class MinerJob implements JobBehavior {
                 fixStair(c, site, layer);
                 break;
             }
+            light(c, site, layer);
             layer--;
         }
         if (target == null) {
@@ -125,6 +129,27 @@ final class MinerJob implements JobBehavior {
         if (s.isAir() || s.getBlock() instanceof LiquidBlock || ConstructionOrder.obstructed(c.level, p, s)) return false;
         if (s.getCollisionShape(c.level, p).isEmpty()) return false;
         return !s.is(BlockTags.CLIMBABLE) && !(s.getBlock() instanceof LanternBlock) && !(s.getBlock() instanceof ScaffoldingBlock);
+    }
+
+    /**
+     * Every few layers, once a layer is dug out, a torch goes on the middle of each quarry wall so
+     * the pit stays lit and nothing spawns in it.
+     */
+    private static void light(WorkContext c, WorkSite site, int y) {
+        if ((site.max.getY() - y) % TORCH_EVERY != TORCH_EVERY - 1) return;
+        int midX = (site.min.getX() + site.max.getX()) / 2, midZ = (site.min.getZ() + site.max.getZ()) / 2;
+        torch(c, site, new BlockPos(site.min.getX(), y, midZ), Direction.EAST);
+        torch(c, site, new BlockPos(site.max.getX(), y, midZ), Direction.WEST);
+        torch(c, site, new BlockPos(midX, y, site.min.getZ()), Direction.SOUTH);
+        torch(c, site, new BlockPos(midX, y, site.max.getZ()), Direction.NORTH);
+    }
+
+    /** A wall torch at {@code pos}, facing into the pit, if the wall behind it can hold one. */
+    private static void torch(WorkContext c, WorkSite site, BlockPos pos, Direction facing) {
+        if (isStair(site, pos) || !c.level.getBlockState(pos).isAir()) return;
+        BlockPos wall = pos.relative(facing.getOpposite());
+        if (!c.level.getBlockState(wall).isFaceSturdy(c.level, wall, facing)) return;
+        c.placeBlock(pos, Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, facing));
     }
 
     /** Makes sure this layer's stair block is solid stone that will not fall. */
