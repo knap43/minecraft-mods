@@ -1,8 +1,7 @@
 package io.github.knap43.township;
 
 import io.github.knap43.township.appearance.PlayerLook;
-import io.github.knap43.township.item.ConstructionPlanItem;
-import io.github.knap43.township.item.SurveyRodItem;
+import io.github.knap43.township.item.RetiredItem;
 import io.github.knap43.township.town.TownHallBlock;
 import io.github.knap43.township.town.TownHallBlockEntity;
 import io.github.knap43.township.worker.WorkerData;
@@ -44,10 +43,11 @@ public final class TownshipRegistry {
                     .mapColor(MapColor.WOOD).strength(2.5F).sound(SoundType.WOOD)));
     public static final DeferredItem<BlockItem> TOWN_HALL_ITEM = ITEMS.registerSimpleBlockItem(TOWN_HALL);
 
-    public static final DeferredItem<SurveyRodItem> SURVEY_ROD = ITEMS.register("survey_rod",
-            () -> new SurveyRodItem(new Item.Properties().stacksTo(1)));
-    public static final DeferredItem<ConstructionPlanItem> CONSTRUCTION_PLAN = ITEMS.register("construction_plan",
-            () -> new ConstructionPlanItem(new Item.Properties().stacksTo(16)));
+    /** Retired: sites and buildings are laid out on the town hall's map now. Kept for old worlds. */
+    public static final DeferredItem<RetiredItem> SURVEY_ROD = ITEMS.register("survey_rod",
+            () -> new RetiredItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<RetiredItem> CONSTRUCTION_PLAN = ITEMS.register("construction_plan",
+            () -> new RetiredItem(new Item.Properties().stacksTo(16)));
 
     public static final Supplier<BlockEntityType<TownHallBlockEntity>> TOWN_HALL_BE = BLOCK_ENTITIES.register("town_hall",
             () -> BlockEntityType.Builder.of(TownHallBlockEntity::new, TOWN_HALL.get()).build(null));
@@ -81,8 +81,6 @@ public final class TownshipRegistry {
     private static void creativeTabs(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(TOWN_HALL_ITEM);
-        } else if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-            event.accept(SURVEY_ROD);
         }
     }
 }

@@ -3,6 +3,7 @@ package io.github.knap43.township.town;
 import io.github.knap43.township.Township;
 import io.github.knap43.township.TownshipRegistry;
 import io.github.knap43.township.appearance.Names;
+import io.github.knap43.township.blueprint.Blueprint;
 import io.github.knap43.township.blueprint.Blueprints;
 import io.github.knap43.township.crafting.Crafting;
 import io.github.knap43.township.network.TownSnapshot;
@@ -18,7 +19,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.AABB;
+import org.jetbrains.annotations.Nullable;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
@@ -28,12 +31,38 @@ import java.util.Map;
 
 /** Server side of the town hall screen. */
 public final class TownActions {
+    /** Actions 7 and 8 handed out the retired survey rod and construction plans. */
     public static final int REFRESH = 0, HIRE = 1, DISMISS = 2, SET_JOB = 3, SET_SITE = 4, CREATE_SITE = 5,
-            DELETE_SITE = 6, GET_ROD = 7, GET_PLAN = 8, CANCEL_ORDER = 9;
+            DELETE_SITE = 6, CANCEL_ORDER = 9, PLACE_ORDER = 10;
+
+    /** Positions travel as text in a {@link TownAction}: "x y z" groups separated by spaces. */
+    public static String encode(BlockPos... positions) {
+        StringBuilder sb = new StringBuilder();
+        for (BlockPos p : positions) {
+            if (!sb.isEmpty()) sb.append(' ');
+            sb.append(p.getX()).append(' ').append(p.getY()).append(' ').append(p.getZ());
+        }
+        return sb.toString();
+    }
+
+    @Nullable
+    private static BlockPos[] decode(String text, int count) {
+        String[] parts = text.trim().split(" ");
+        if (parts.length != count * 3) return null;
+        BlockPos[] out = new BlockPos[count];
+        try {
+            for (int i = 0; i < count; i++) {
+                out[i] = new BlockPos(Integer.parseInt(parts[i * 3]), Integer.parseInt(parts[i * 3 + 1]), Integer.parseInt(parts[i * 3 + 2]));
+            }
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        return out;
+    }
 
     /** How far from the hall villagers can be hired. */
     public static final int HIRE_RADIUS = 32;
-    private static final int MAX_SITE_SPAN = 64;
+    public static final int MAX_SITE_SPAN = 64;
 
     private TownActions() {
     }
@@ -91,17 +120,9 @@ public final class TownActions {
                     d.site = s != null && s.type == d.job.site ? s.id : -1;
                 }
             }
-            case CREATE_SITE -> createSite(player, hall, SiteType.byIndex(a.arg()));
+            case CREATE_SITE -> createSite(player, hall, SiteType.byIndex(a.arg()), decode(a.text(), 2));
             case DELETE_SITE -> hall.removeSite(a.arg());
-            case GET_ROD -> give(player, new ItemStack(TownshipRegistry.SURVEY_ROD.get()));
-            case GET_PLAN -> {
-                if (Blueprints.get(a.text()) != null) {
-                    ItemStack plan = new ItemStack(TownshipRegistry.CONSTRUCTION_PLAN.get());
-                    plan.set(TownshipRegistry.BLUEPRINT.get(), a.text());
-                    plan.set(TownshipRegistry.TOWN.get(), hall.getBlockPos());
-                    give(player, plan);
-                }
-            }
+            case PLACE_ORDER -> placeOrder(player, hall, a);
             case CANCEL_ORDER -> hall.removeOrder(a.arg());
             default -> {
             }
@@ -109,22 +130,25 @@ public final class TownActions {
         PacketDistributor.sendToPlayer(player, snapshot(level, hall));
     }
 
-    private static void give(ServerPlayer player, ItemStack stack) {
-        if (!player.getInventory().add(stack)) player.drop(stack, false);
+    /** Text: the blueprint id, then the origin, then the rotation's index, separated by spaces. */
+    private static void placeOrder(ServerPlayer player, TownHallBlockEntity hall, TownAction a) {
+        String[] parts = a.text().split(" ", 2);
+        Blueprint blueprint = Blueprints.get(parts[0]);
+        BlockPos[] origin = parts.length == 2 ? decode(parts[1], 1) : null;
+        if (blueprint == null || origin == null) return;
+        Rotation rotation = Rotation.values()[Math.floorMod(a.arg(), 4)];
+        BlockPos[] bounds = blueprint.bounds(origin[0], rotation);
+        if (!hall.inTown(bounds[0]) || !hall.inTown(bounds[1])) {
+            player.sendSystemMessage(Component.translatable("message.township.outside_town", Township.TOWN_RADIUS));
+            return;
+        }
+        hall.addOrder(blueprint.id, origin[0], rotation);
+        player.sendSystemMessage(Component.translatable("message.township.ordered", blueprint.name));
     }
 
-    private static void createSite(ServerPlayer player, TownHallBlockEntity hall, SiteType type) {
-        ItemStack rod = findRod(player);
-        if (rod == null) {
-            player.sendSystemMessage(Component.translatable("message.township.need_rod"));
-            return;
-        }
-        BlockPos a = rod.get(TownshipRegistry.CORNER_A.get());
-        BlockPos b = rod.get(TownshipRegistry.CORNER_B.get());
-        if (a == null || b == null) {
-            player.sendSystemMessage(Component.translatable("message.township.need_corners"));
-            return;
-        }
+    private static void createSite(ServerPlayer player, TownHallBlockEntity hall, SiteType type, @Nullable BlockPos[] corners) {
+        if (corners == null) return;
+        BlockPos a = corners[0], b = corners[1];
         if (Math.abs(a.getX() - b.getX()) >= MAX_SITE_SPAN || Math.abs(a.getZ() - b.getZ()) >= MAX_SITE_SPAN
                 || Math.abs(a.getY() - b.getY()) >= 96) {
             player.sendSystemMessage(Component.translatable("message.township.site_too_big", MAX_SITE_SPAN));
@@ -135,17 +159,7 @@ public final class TownActions {
             return;
         }
         WorkSite site = hall.addSite(type, a, b);
-        rod.remove(TownshipRegistry.CORNER_A.get());
-        rod.remove(TownshipRegistry.CORNER_B.get());
         player.sendSystemMessage(Component.translatable("message.township.site_created", site.label()));
-    }
-
-    private static ItemStack findRod(ServerPlayer player) {
-        for (ItemStack s : player.getInventory().items) {
-            if (s.is(TownshipRegistry.SURVEY_ROD.get()) && s.has(TownshipRegistry.CORNER_A.get())) return s;
-        }
-        if (player.getOffhandItem().is(TownshipRegistry.SURVEY_ROD.get())) return player.getOffhandItem();
-        return null;
     }
 
     private static Villager villager(ServerLevel level, TownAction a) {
@@ -211,7 +225,7 @@ public final class TownActions {
             boolean pooled = o.wood() == null;
             Map<Item, Integer> lack = recipes.shortfall(o.remainingCost(level), stock, pooled);
             String status = lack.isEmpty() ? "Materials in stock" : "Short of " + Crafting.describe(lack, pooled, 3);
-            orders.add(new TownSnapshot.OrderRow(o.id, o.blueprintId, o.progress(level), status));
+            orders.add(new TownSnapshot.OrderRow(o.id, o.blueprintId, o.progress(level), status, o.origin, o.rotation.ordinal()));
         }
 
         List<TownSnapshot.StockRow> stockRows = new ArrayList<>();

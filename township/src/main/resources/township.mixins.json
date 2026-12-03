@@ -8,6 +8,10 @@
   ],
   "client": [
     "client.AbstractClientPlayerMixin",
+    "client.CameraMixin",
+    "client.FrustumMixin",
+    "client.GameRendererMixin",
+    "client.LevelRendererMixin",
     "client.LivingEntityRendererAccessor"
   ],
   "injectors": {

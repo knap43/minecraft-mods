@@ -16,7 +16,10 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RecipesUpdatedEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 
 @Mod(value = Township.MOD_ID, dist = Dist.CLIENT)
@@ -27,7 +30,14 @@ public final class TownshipClient {
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> ClientHooks.tick());
         modBus.addListener(TownshipClient::layers);
         modBus.addListener(TownshipClient::players);
-        NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> WorldPreviews.render(e));
+        NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> PlannerScreen.renderWorld(e));
+        // The planner shows the town alone: no hotbar, crosshair or block outline, but chat stays.
+        NeoForge.EVENT_BUS.addListener((RenderGuiLayerEvent.Pre e) -> {
+            if (PlannerScreen.current() != null && !e.getName().equals(VanillaGuiLayers.CHAT)) e.setCanceled(true);
+        });
+        NeoForge.EVENT_BUS.addListener((RenderHighlightEvent.Block e) -> {
+            if (PlannerScreen.current() != null) e.setCanceled(true);
+        });
         NeoForge.EVENT_BUS.addListener(VillagerVoices::onSound);
         NeoForge.EVENT_BUS.addListener((RecipesUpdatedEvent e) -> Crafting.forget(e.getRecipeManager()));
     }

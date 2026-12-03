@@ -15,7 +15,9 @@ public final class ClientHooks {
 
     public static void townSnapshot(TownSnapshot snapshot) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof TownHallScreen screen && screen.hall().equals(snapshot.hall())) {
+        if (mc.screen instanceof PlannerScreen planner && planner.hall().equals(snapshot.hall())) {
+            planner.update(snapshot);
+        } else if (mc.screen instanceof TownHallScreen screen && screen.hall().equals(snapshot.hall())) {
             screen.update(snapshot);
         } else {
             mc.setScreen(new TownHallScreen(snapshot));

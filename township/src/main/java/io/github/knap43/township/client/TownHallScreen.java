@@ -42,8 +42,13 @@ public class TownHallScreen extends Screen {
     }
 
     public TownHallScreen(TownSnapshot snapshot) {
+        this(snapshot, 0);
+    }
+
+    public TownHallScreen(TownSnapshot snapshot, int tab) {
         super(Component.translatable("screen.township.town_hall"));
         this.snap = snapshot;
+        this.tab = tab;
     }
 
     BlockPos hall() {
@@ -168,10 +173,8 @@ public class TownHallScreen extends Screen {
             newSiteType = (newSiteType + 1) % SiteType.values().length;
             rebuildWidgets();
         }).bounds(left + 8, y, 92, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("screen.township.create_site"),
-                b -> send(TownActions.CREATE_SITE, newSiteType)).bounds(left + 102, y, 140, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("screen.township.get_rod"),
-                b -> send(TownActions.GET_ROD, 0)).bounds(left + 244, y, W - 252, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("screen.township.mark_site"),
+                b -> minecraft.setScreen(PlannerScreen.forSite(snap, 1, newSiteType))).bounds(left + 102, y, 140, 20).build());
     }
 
     private List<ConstructionRow> constructionRows() {
@@ -194,8 +197,8 @@ public class TownHallScreen extends Screen {
                 addRenderableWidget(Button.builder(Component.translatable("screen.township.cancel"),
                         b -> send(TownActions.CANCEL_ORDER, r.order.id())).bounds(left + W - 62, y, 54, 20).build());
             } else if (r.blueprint != null) {
-                addRenderableWidget(Button.builder(Component.translatable("screen.township.get_plan"),
-                        b -> send(TownActions.GET_PLAN, TownAction.NONE, 0, r.blueprint.id)).bounds(left + W - 62, y, 54, 20).build());
+                addRenderableWidget(Button.builder(Component.translatable("screen.township.place"),
+                        b -> minecraft.setScreen(PlannerScreen.forBuilding(snap, 2, r.blueprint))).bounds(left + W - 62, y, 54, 20).build());
             }
         }
     }

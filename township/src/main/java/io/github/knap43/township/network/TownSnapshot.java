@@ -23,7 +23,7 @@ public record TownSnapshot(BlockPos hall, String owner, List<WorkerRow> workers,
     public record SiteRow(int id, int type, BlockPos min, BlockPos max, int workers) {
     }
 
-    public record OrderRow(int id, String blueprint, int progress, String status) {
+    public record OrderRow(int id, String blueprint, int progress, String status, BlockPos origin, int rotation) {
     }
 
     public record StockRow(Item item, int count) {
@@ -63,6 +63,8 @@ public record TownSnapshot(BlockPos hall, String owner, List<WorkerRow> workers,
             buf.writeUtf(o.blueprint);
             buf.writeVarInt(o.progress);
             buf.writeUtf(o.status);
+            buf.writeBlockPos(o.origin);
+            buf.writeByte(o.rotation);
         }
         buf.writeVarInt(s.stock.size());
         for (StockRow r : s.stock) {
@@ -89,7 +91,7 @@ public record TownSnapshot(BlockPos hall, String owner, List<WorkerRow> workers,
         n = buf.readVarInt();
         List<OrderRow> orders = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
-            orders.add(new OrderRow(buf.readVarInt(), buf.readUtf(), buf.readVarInt(), buf.readUtf()));
+            orders.add(new OrderRow(buf.readVarInt(), buf.readUtf(), buf.readVarInt(), buf.readUtf(), buf.readBlockPos(), buf.readByte()));
         }
         n = buf.readVarInt();
         List<StockRow> stock = new ArrayList<>(n);

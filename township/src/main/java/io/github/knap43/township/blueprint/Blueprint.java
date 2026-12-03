@@ -73,6 +73,11 @@ public final class Blueprint {
         };
     }
 
+    /** The block the blueprint's ground layer replaces, given the block and face clicked. */
+    public static BlockPos originFor(BlockPos clicked, Direction face) {
+        return face == Direction.UP ? clicked : clicked.relative(face);
+    }
+
     public BlockPos toWorld(BlockPos origin, Rotation rotation, BlockPos local) {
         int anchorZ = frontAnchored ? sizeZ - 1 : sizeZ / 2;
         return origin.offset(local.offset(-sizeX / 2, -ground, -anchorZ).rotate(rotation));
