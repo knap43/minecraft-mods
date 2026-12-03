@@ -26,7 +26,9 @@ import java.util.UUID;
 
 /** Management screen for a town: workers, work sites, construction and the stockpile. */
 public class TownHallScreen extends Screen {
-    private static final int W = 352, H = 232, ROW = 22;
+    private static final int MIN_W = 352, MIN_H = 232, MAX_W = 600, MAX_H = 400, ROW = 22;
+    /** The window grows with the screen, so long names and statuses fit. */
+    private int W = MIN_W, H = MIN_H;
     private static final String[] TABS = {"workers", "sites", "construction", "storage"};
 
     private TownSnapshot snap;
@@ -76,6 +78,8 @@ public class TownHallScreen extends Screen {
 
     @Override
     protected void init() {
+        W = Math.min(width - 8, Math.max(MIN_W, Math.min(MAX_W, width - 40)));
+        H = Math.min(height - 8, Math.max(MIN_H, Math.min(MAX_H, height - 40)));
         left = (width - W) / 2;
         top = (height - H) / 2;
         int tabW = (W - 16) / TABS.length;
@@ -104,8 +108,17 @@ public class TownHallScreen extends Screen {
             case 0 -> snap.workers().size();
             case 1 -> snap.sites().size();
             case 2 -> constructionRows().size();
-            default -> (snap.stock().size() + 15) / 16;
+            default -> (snap.stock().size() + stockColumns() - 1) / stockColumns();
         };
+    }
+
+    private int stockColumns() {
+        return Math.max(1, (W - 24) / 20);
+    }
+
+    /** Where the job button of a hired worker starts; the site and dismiss buttons follow it. */
+    private int jobX() {
+        return left + W - 180;
     }
 
     private void initWorkers() {
@@ -122,7 +135,7 @@ public class TownHallScreen extends Screen {
             addRenderableWidget(Button.builder(Component.literal(job.label), b -> {
                 int dir = hasShiftDown() ? -1 : 1;
                 send(TownActions.SET_JOB, w.uuid(), w.job() + dir, "");
-            }).bounds(left + 170, y, 74, 20).tooltip(net.minecraft.client.gui.components.Tooltip.create(
+            }).bounds(jobX(), y, 74, 20).tooltip(net.minecraft.client.gui.components.Tooltip.create(
                     Component.translatable("screen.township.job_hint"))).build());
 
             Button site = Button.builder(Component.literal(w.site() >= 0 && job.site != null ? "#" + w.site() : "—"), b -> {
@@ -131,7 +144,7 @@ public class TownHallScreen extends Screen {
                 if (ids.isEmpty()) return;
                 int at = ids.indexOf(w.site());
                 send(TownActions.SET_SITE, w.uuid(), ids.get((at + 1) % ids.size()), "");
-            }).bounds(left + 246, y, 40, 20).tooltip(net.minecraft.client.gui.components.Tooltip.create(
+            }).bounds(jobX() + 76, y, 40, 20).tooltip(net.minecraft.client.gui.components.Tooltip.create(
                     Component.translatable("screen.township.site_hint"))).build();
             site.active = job.site != null;
             addRenderableWidget(site);
@@ -231,7 +244,7 @@ public class TownHallScreen extends Screen {
             RenderSystem.enableBlend();
             g.blit(skin, left + 10, y + 2, 16, 16, 8, 8, 8, 8, 64, 64);
             g.blit(skin, left + 10, y + 2, 16, 16, 40, 8, 8, 8, 64, 64);
-            int textW = (w.hired() ? 170 : W - 66) - 32;
+            int textW = (w.hired() ? jobX() - left - 4 : W - 66) - 32;
             g.drawString(font, fit(w.name(), textW), left + 30, y + 1, w.hired() ? 0xFFFFFFFF : 0xFFC0C0C0);
             g.drawString(font, fit(w.status(), textW), left + 30, y + 11, 0xFF9A9080);
         }
@@ -264,8 +277,8 @@ public class TownHallScreen extends Screen {
                 g.drawString(font, Component.translatable(r.heading).withStyle(ChatFormatting.BOLD), left + 10, y + 7, 0xFFE8C880);
             } else if (r.order != null) {
                 Blueprint b = Blueprints.get(r.order.blueprint());
-                g.drawString(font, b == null ? r.order.blueprint() : b.name, left + 12, y + 1, 0xFFFFFFFF);
-                int barX = left + 120, barW = 90;
+                int barW = 90, barX = left + W - 66 - 34 - barW;
+                g.drawString(font, fit(b == null ? r.order.blueprint() : b.name, barX - left - 18), left + 12, y + 1, 0xFFFFFFFF);
                 g.fill(barX, y + 3, barX + barW, y + 8, 0xFF3A3028);
                 g.fill(barX, y + 3, barX + barW * r.order.progress() / 100, y + 8, 0xFF7FB04A);
                 g.drawString(font, r.order.progress() + "%", barX + barW + 4, y + 1, 0xFFC0C0C0);
@@ -296,11 +309,12 @@ public class TownHallScreen extends Screen {
         }
         g.drawString(font, Component.translatable("screen.township.storage_info", snap.containers()), left + 10, top + H - 24, 0xFF9A9080);
         ItemStack hoveredStack = null;
-        for (int i = scroll * 16; i < stock.size(); i++) {
-            int slot = i - scroll * 16;
-            int row = slot / 16;
+        int cols = stockColumns();
+        for (int i = scroll * cols; i < stock.size(); i++) {
+            int slot = i - scroll * cols;
+            int row = slot / cols;
             if (row >= visibleRows()) break;
-            int x = left + 12 + (slot % 16) * 20;
+            int x = left + 12 + (slot % cols) * 20;
             int y = y0 + row * ROW + 2;
             ItemStack s = new ItemStack(stock.get(i).item());
             g.renderItem(s, x, y);

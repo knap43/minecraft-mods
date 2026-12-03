@@ -23,7 +23,7 @@ Workers keep working hours from dawn until dusk. At night, in danger or during a
 | Herder | Pasture | Shears sheep and breeds herds of fewer than 6 from the stockpile's feed. Slaughters adults beyond 10 for meat. Named, tamed or leashed animals and horses are left alone |
 | Fisher | Fishing spot | Casts into open water and lands catches from the fishing loot table |
 
-Sites must lie within 64 blocks of the hall and be at most 64 blocks across. Workers carry a twelve-slot satchel. They empty it into the stockpile when it fills, and drop its contents if they die or are dismissed. A worker that cannot find a path for about ten seconds is moved next to its goal, so no one stays stuck for good.
+Sites must lie within 128 blocks of the hall and be at most 64 blocks across. Workers carry a twelve-slot satchel. They empty it into the stockpile when it fills, and drop its contents if they die or are dismissed. A worker that cannot find a path for about ten seconds is moved next to its goal, so no one stays stuck for good.
 
 ## Blueprints
 

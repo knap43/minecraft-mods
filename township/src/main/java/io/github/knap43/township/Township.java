@@ -14,7 +14,7 @@ public final class Township {
     public static final Logger LOG = LoggerFactory.getLogger("Township");
 
     /** Horizontal distance from the town hall within which sites and buildings may be placed. */
-    public static final int TOWN_RADIUS = 64;
+    public static final int TOWN_RADIUS = 128;
 
     public Township(IEventBus modBus) {
         TownshipRegistry.register(modBus);
