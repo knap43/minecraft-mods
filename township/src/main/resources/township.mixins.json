@@ -12,7 +12,8 @@
     "client.FrustumMixin",
     "client.GameRendererMixin",
     "client.LevelRendererMixin",
-    "client.LivingEntityRendererAccessor"
+    "client.LivingEntityRendererAccessor",
+    "client.SodiumFaceCullingMixin"
   ],
   "injectors": {
     "defaultRequire": 1

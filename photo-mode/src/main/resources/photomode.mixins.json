@@ -10,7 +10,8 @@
     "KeyboardHandlerMixin",
     "LevelRendererMixin",
     "MinecraftMixin",
-    "MouseHandlerMixin"
+    "MouseHandlerMixin",
+    "SodiumFaceCullingMixin"
   ],
   "injectors": {
     "defaultRequire": 1
