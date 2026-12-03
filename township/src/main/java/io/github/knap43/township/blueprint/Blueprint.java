@@ -43,10 +43,17 @@ public final class Blueprint {
     public final String name;
     public final String description;
     public final int sizeX, sizeY, sizeZ;
+    /** How many layers lie below the clicked ground, e.g. a bridge's piers. */
+    final int ground;
+    /** Anchored at its front edge, reaching away from the player, rather than centred on the click. */
+    final boolean frontAnchored;
     final List<Entry> entries;
     private Map<Item, Integer> materials;
 
-    Blueprint(String id, String name, String description, int sizeX, int sizeY, int sizeZ, List<Entry> entries) {
+    Blueprint(String id, String name, String description, int sizeX, int sizeY, int sizeZ, int ground,
+              boolean frontAnchored, List<Entry> entries) {
+        this.ground = ground;
+        this.frontAnchored = frontAnchored;
         this.id = id;
         this.name = name;
         this.description = description;
@@ -67,7 +74,8 @@ public final class Blueprint {
     }
 
     public BlockPos toWorld(BlockPos origin, Rotation rotation, BlockPos local) {
-        return origin.offset(local.offset(-sizeX / 2, 0, -sizeZ / 2).rotate(rotation));
+        int anchorZ = frontAnchored ? sizeZ - 1 : sizeZ / 2;
+        return origin.offset(local.offset(-sizeX / 2, -ground, -anchorZ).rotate(rotation));
     }
 
     /** Every block of the blueprint in build order: solid blocks bottom-up, then fittings. */

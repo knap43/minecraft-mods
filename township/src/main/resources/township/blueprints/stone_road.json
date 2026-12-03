@@ -1,0 +1,12 @@
+{
+  "name": "Stone Road",
+  "description": "Nine blocks of three-wide cobbled road with a stone-brick centre course. Place several end to end.",
+  "palette": {
+    "C": "minecraft:cobblestone",
+    "S": "minecraft:stone_bricks"
+  },
+  "layers": [
+    ["CSC", "CSC", "CSC", "CSC", "CSC", "CSC", "CSC", "CSC", "CSC"],
+    ["...", "...", "...", "...", "...", "...", "...", "...", "..."]
+  ]
+}

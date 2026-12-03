@@ -27,7 +27,10 @@ import java.util.Map;
  *
  * <p>Each file has a {@code palette} of characters to block states and {@code layers}, bottom to top;
  * a layer is a list of rows north to south, each row west to east. A space means "leave as it is",
- * a dot means "must be air".
+ * a dot means "must be air". Two optional fields: {@code ground}, the number of layers that lie
+ * below the clicked block (layer {@code ground} replaces it; default 0), and {@code anchor}: "front"
+ * puts the front row on the clicked block so the blueprint reaches away from the player, as a
+ * bridge does from the bank; the default centres it on the click.
  */
 public final class Blueprints {
     private static Map<String, Blueprint> all;
@@ -98,7 +101,9 @@ public final class Blueprints {
                 }
             }
         }
+        int ground = json.has("ground") ? json.get("ground").getAsInt() : 0;
+        boolean front = json.has("anchor") && "front".equals(json.get("anchor").getAsString());
         return new Blueprint(id, json.get("name").getAsString(), json.get("description").getAsString(),
-                sizeX, sizeY, sizeZ, entries);
+                sizeX, sizeY, sizeZ, Math.max(0, Math.min(ground, sizeY - 1)), front, entries);
     }
 }

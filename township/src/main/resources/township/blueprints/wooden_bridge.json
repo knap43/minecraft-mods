@@ -1,0 +1,23 @@
+{
+  "name": "Wooden Bridge",
+  "description": "A railed spruce bridge on oak piers, 15 long. Use the plan on the edge of the bank, facing across: it reaches away from you.",
+  "anchor": "front",
+  "ground": 3,
+  "palette": {
+    "o": "minecraft:oak_log[axis=y]",
+    "x": "minecraft:oak_log[axis=x]",
+    "z": "minecraft:oak_log[axis=z]",
+    "P": "minecraft:spruce_planks",
+    "f": "minecraft:oak_fence",
+    "n": "minecraft:lantern"
+  },
+  "layers": [
+    ["     ", "     ", "     ", "     ", "o   o", "     ", "     ", "     ", "     ", "     ", "o   o", "     ", "     ", "     ", "     "],
+    ["     ", "     ", "     ", "     ", "o   o", "     ", "     ", "     ", "     ", "     ", "o   o", "     ", "     ", "     ", "     "],
+    ["     ", "     ", "     ", "     ", "oxxxo", "     ", "     ", "     ", "     ", "     ", "oxxxo", "     ", "     ", "     ", "     "],
+    ["zPPPz", "zPPPz", "zPPPz", "zPPPz", "zPPPz", "zPPPz", "zPPPz", "zPPPz", "zPPPz", "zPPPz", "zPPPz", "zPPPz", "zPPPz", "zPPPz", "zPPPz"],
+    ["o...o", "f...f", "f...f", "f...f", "f...f", "f...f", "f...f", "o...o", "f...f", "f...f", "f...f", "f...f", "f...f", "f...f", "o...o"],
+    ["n...n", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", "n...n", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", "n...n"],
+    [" ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... "]
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "Stone Bridge",
+  "description": "A stone-brick bridge on arched piers with walled sides, 15 long. Use the plan on the edge of the bank, facing across: it reaches away from you.",
+  "anchor": "front",
+  "ground": 3,
+  "palette": {
+    "S": "minecraft:stone_bricks",
+    "A": "minecraft:polished_andesite",
+    "a": "minecraft:stone_brick_stairs[facing=south,half=top]",
+    "b": "minecraft:stone_brick_stairs[facing=north,half=top]",
+    "w": "minecraft:stone_brick_wall",
+    "n": "minecraft:lantern"
+  },
+  "layers": [
+    ["     ", "     ", "     ", "     ", "SSSSS", "     ", "     ", "     ", "     ", "     ", "SSSSS", "     ", "     ", "     ", "     "],
+    ["     ", "     ", "     ", "     ", "SSSSS", "     ", "     ", "     ", "     ", "     ", "SSSSS", "     ", "     ", "     ", "     "],
+    ["     ", "     ", "     ", "aaaaa", "SSSSS", "bbbbb", "     ", "     ", "     ", "aaaaa", "SSSSS", "bbbbb", "     ", "     ", "     "],
+    ["SAAAS", "SAAAS", "SAAAS", "SAAAS", "SAAAS", "SAAAS", "SAAAS", "SAAAS", "SAAAS", "SAAAS", "SAAAS", "SAAAS", "SAAAS", "SAAAS", "SAAAS"],
+    ["S...S", "w...w", "w...w", "w...w", "w...w", "w...w", "w...w", "S...S", "w...w", "w...w", "w...w", "w...w", "w...w", "w...w", "S...S"],
+    ["n...n", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", "n...n", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", "n...n"],
+    [" ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... ", " ... "]
+  ]
+}

@@ -27,7 +27,11 @@ Sites must lie within 128 blocks of the hall and be at most 64 blocks across. Wo
 
 ## Blueprints
 
-Cottage, Storehouse, Farm Plot, Well, Animal Pen, Watchtower, Lamp Post, Road. They live in `src/main/resources/township/blueprints/` as plain JSON: a palette of characters mapped to block states, and layers from bottom to top, written as rows from north to south. A space means "leave as it is" and a dot means "must be air"; the front faces south. To add one, drop a file in and list it in `index.json`.
+Cottage, Storehouse, Farm Plot, Well, Animal Pen, Watchtower, Lamp Post, Road, Stone Road, Wooden Bridge, Stone Bridge.
+
+**Bridges** are 15 blocks long and start where you click. Stand on the bank facing across, and use the plan on the last block of the bank; the bridge reaches away from you to the far side. Its deck is level with the block you click, and its piers go three blocks down into the water. For a wider river, place a second bridge starting where the first one ends.
+
+They live in `src/main/resources/township/blueprints/` as plain JSON: a palette of characters mapped to block states, and layers from bottom to top, written as rows from north to south. A space means "leave as it is" and a dot means "must be air"; the front faces south. Two optional fields: `"ground": n` puts the bottom `n` layers below the clicked block, for piers or foundations, and `"anchor": "front"` starts the blueprint at the clicked block, reaching away from the player, instead of centring it there. To add one, drop a file in and list it in `index.json`.
 
 ## Looks
 
