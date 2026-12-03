@@ -314,7 +314,15 @@ public final class WorkContext {
      */
     public Trip fetch(Map<Item, Integer> wanted) {
         if (wanted.isEmpty()) return Trip.EMPTY;
-        Predicate<ItemStack> want = s -> wanted.containsKey(s.getItem());
+        // Only what the satchel still lacks: a chest holding nothing but things already carried
+        // would otherwise be visited over and over without anything changing hands.
+        Map<Item, Integer> missing = new java.util.LinkedHashMap<>();
+        for (Map.Entry<Item, Integer> e : wanted.entrySet()) {
+            int need = e.getValue() - count(s -> s.is(e.getKey()));
+            if (need > 0) missing.put(e.getKey(), need);
+        }
+        if (missing.isEmpty()) return Trip.DONE;
+        Predicate<ItemStack> want = s -> missing.containsKey(s.getItem());
         if (fetchTarget == null || !containerHas(fetchTarget, want)) {
             fetchTarget = town.findContaining(level, villager.position(), want);
             if (fetchTarget == null) return Trip.EMPTY;
@@ -325,8 +333,8 @@ public final class WorkContext {
         fetchTarget = null;
         if (c == null) return Trip.BUSY;
         boolean got = false;
-        for (Map.Entry<Item, Integer> e : wanted.entrySet()) {
-            int need = e.getValue() - count(s -> s.is(e.getKey()));
+        for (Map.Entry<Item, Integer> e : missing.entrySet()) {
+            int need = e.getValue();
             for (int i = 0; i < c.getContainerSize() && need > 0; i++) {
                 ItemStack s = c.getItem(i);
                 if (s.isEmpty() || !s.is(e.getKey())) continue;
@@ -341,7 +349,9 @@ public final class WorkContext {
         }
         c.setChanged();
         openContainer(c instanceof net.minecraft.world.level.block.entity.BlockEntity be ? be.getBlockPos() : villager.blockPosition());
-        return got ? Trip.DONE : Trip.BUSY;
+        if (got) return Trip.DONE;
+        // Nothing fitted: with a full satchel another trip would end the same way.
+        return freeSlots() == 0 ? Trip.EMPTY : Trip.BUSY;
     }
 
     /** Fetches one kind of thing, e.g. any seed, up to {@code max}. */

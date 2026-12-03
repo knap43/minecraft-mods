@@ -107,7 +107,9 @@ final class BuilderJob implements JobBehavior {
         for (Map.Entry<Item, Integer> e : remaining.entrySet()) {
             if (stacks >= c.freeSlots() + 2) break;
             if (stock.getOrDefault(e.getKey(), 0) <= 0) continue;
-            wanted.put(e.getKey(), Math.min(e.getValue(), e.getKey().getDefaultMaxStackSize()));
+            int amount = Math.min(e.getValue(), e.getKey().getDefaultMaxStackSize());
+            if (c.count(s -> s.is(e.getKey())) >= amount) continue;
+            wanted.put(e.getKey(), amount);
             stacks++;
         }
         if (!wanted.isEmpty() && c.fetch(wanted) != WorkContext.Trip.EMPTY) return;
@@ -160,6 +162,7 @@ final class BuilderJob implements JobBehavior {
                 if (c.count(st -> st.is(u.getKey())) < u.getValue()) ready = false;
             }
             if (!ready) {
+                if (c.freeSlots() == 0 && c.deposit(this::needed) == WorkContext.Trip.BUSY) return true;
                 c.status("Fetching materials to make " + new ItemStack(item).getHoverName().getString());
                 if (c.fetch(plan.uses) != WorkContext.Trip.EMPTY) return true;
                 crafting = null;
