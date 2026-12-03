@@ -4,16 +4,23 @@ import io.github.knap43.township.town.ConstructionOrder;
 import io.github.knap43.township.town.WorkSite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.ScaffoldingBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Map;
 
 /**
  * Digs the quarry out layer by layer from the top. One block on the rim of each layer is left
@@ -24,13 +31,18 @@ import net.minecraft.world.level.block.state.BlockState;
 final class MinerJob implements JobBehavior {
     private static final ItemStack PICK = new ItemStack(Items.IRON_PICKAXE);
     static final int DEPTH = 82;
-    /** A ring of torches on every this-many layers. */
+    /** A ring of torches, and the timber beams they hang on, every this-many layers. */
     private static final int TORCH_EVERY = 5;
+    /** An upright timber post every this-many blocks along each wall. */
+    private static final int POST_EVERY = 4;
+    private static final int TIMBER_FETCH = 32;
 
     private BlockPos target;
     private int timer, total;
     private int layer = Integer.MAX_VALUE;
     private int siteId = -1;
+    /** Set when a layer could not be shored up for want of logs. */
+    private boolean wantLogs;
 
     @Override
     public void tick(WorkContext c) {
@@ -51,6 +63,19 @@ final class MinerJob implements JobBehavior {
             return;
         }
         if (c.nearlyFull() && c.deposit(MinerJob::keep) != WorkContext.Trip.DONE) return;
+        if (wantLogs && c.count(MinerJob::isLog) == 0) {
+            wantLogs = false;
+            Item log = mostLogs(c.town.stock(c.level));
+            if (log != null) {
+                WorkContext.Trip trip = c.fetch(Map.of(log, TIMBER_FETCH));
+                if (trip == WorkContext.Trip.BUSY) {
+                    wantLogs = true;
+                    return;
+                }
+                // Back from the stockpile: look over the pit from the top and shore up what was skipped.
+                if (trip == WorkContext.Trip.DONE) layer = site.max.getY();
+            }
+        }
 
         int bottom = bottom(c, site);
         while (layer >= bottom) {
@@ -59,6 +84,7 @@ final class MinerJob implements JobBehavior {
                 fixStair(c, site, layer);
                 break;
             }
+            shore(c, site, layer);
             light(c, site, layer);
             layer--;
         }
@@ -80,9 +106,72 @@ final class MinerJob implements JobBehavior {
         return Math.max(c.level.getMinBuildHeight() + 5, deepest);
     }
 
-    /** A little building stone is kept back to patch the stairs. */
+    /** A little building stone is kept back to patch the stairs, and logs for the timbering. */
     private static boolean keep(ItemStack s) {
-        return (s.is(Items.COBBLESTONE) || s.is(Items.COBBLED_DEEPSLATE)) && s.getCount() <= 16;
+        return (s.is(Items.COBBLESTONE) || s.is(Items.COBBLED_DEEPSLATE)) && s.getCount() <= 16 || isLog(s);
+    }
+
+    private static boolean isLog(ItemStack s) {
+        return s.is(ItemTags.LOGS) && s.getItem() instanceof BlockItem;
+    }
+
+    /** The kind of log the stockpile holds most of. */
+    @Nullable
+    private static Item mostLogs(Map<Item, Integer> stock) {
+        Item best = null;
+        int most = 0;
+        for (Map.Entry<Item, Integer> e : stock.entrySet()) {
+            if (e.getValue() > most && isLog(new ItemStack(e.getKey()))) {
+                best = e.getKey();
+                most = e.getValue();
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Timbers the walls beside a dug-out layer, set into the rock like mine-shaft framing so the
+     * stair along the rim stays clear: an upright post every few blocks on every layer, and on
+     * every torch layer a beam along the whole wall.
+     */
+    private void shore(WorkContext c, WorkSite site, int y) {
+        boolean beamLayer = (site.max.getY() - y) % TORCH_EVERY == TORCH_EVERY - 1;
+        int x0 = site.min.getX(), x1 = site.max.getX(), z0 = site.min.getZ(), z1 = site.max.getZ();
+        for (int z = z0; z <= z1; z++) {
+            boolean post = (z - z0) % POST_EVERY == 0 || z == z1;
+            if (!post && !beamLayer) continue;
+            Direction.Axis axis = post ? Direction.Axis.Y : Direction.Axis.Z;
+            timber(c, new BlockPos(x0 - 1, y, z), axis);
+            timber(c, new BlockPos(x1 + 1, y, z), axis);
+        }
+        for (int x = x0; x <= x1; x++) {
+            boolean post = (x - x0) % POST_EVERY == 0 || x == x1;
+            if (!post && !beamLayer) continue;
+            Direction.Axis axis = post ? Direction.Axis.Y : Direction.Axis.X;
+            timber(c, new BlockPos(x, y, z0 - 1), axis);
+            timber(c, new BlockPos(x, y, z1 + 1), axis);
+        }
+    }
+
+    /** Swaps the wall block at {@code pos} for a log from the satchel. */
+    private void timber(WorkContext c, BlockPos pos, Direction.Axis axis) {
+        BlockState world = c.level.getBlockState(pos);
+        if (world.is(BlockTags.LOGS) || ConstructionOrder.obstructed(c.level, pos, world)) return;
+        ItemStack log = c.peek(MinerJob::isLog);
+        if (log.isEmpty()) {
+            wantLogs = true;
+            return;
+        }
+        Item kind = log.getItem();
+        c.take(st -> st.is(kind), 1);
+        // The rock goes into the satchel and the log takes its place in one step, so a torch hanging
+        // on this block never loses its hold.
+        if (!world.isAir() && !(world.getBlock() instanceof LiquidBlock)) {
+            c.giveAll(net.minecraft.world.level.block.Block.getDrops(world, c.level, pos, null, c.villager, PICK));
+        }
+        BlockState timber = ((BlockItem) kind).getBlock().defaultBlockState();
+        if (timber.hasProperty(RotatedPillarBlock.AXIS)) timber = timber.setValue(RotatedPillarBlock.AXIS, axis);
+        c.placeBlock(pos, timber);
     }
 
     private void dig(WorkContext c) {
