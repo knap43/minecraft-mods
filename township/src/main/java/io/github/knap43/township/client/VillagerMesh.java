@@ -12,7 +12,8 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
  * The player model with every outer skin layer built into the part it covers: the hat into the
  * head, the jacket into the body, sleeves into the arms and trouser legs into the legs. Whatever
  * moves a limb, vanilla or another mod's animations, then carries its hair and clothing with it.
- * The separate overlay parts that {@link PlayerModel} expects are kept, but empty.
+ * The separate overlay parts that {@link PlayerModel} expects are kept, but empty, so the skin
+ * customisation toggles for those layers no longer hide anything. Used for villagers and players.
  */
 final class VillagerMesh {
     private static final CubeDeformation HAT = new CubeDeformation(0.5F);
