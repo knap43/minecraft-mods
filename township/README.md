@@ -18,7 +18,7 @@ Workers keep working hours from dawn until dusk. At night, in danger or during a
 |---|---|---|
 | Builder | — | Works through construction orders in turn: clears top-down, then builds bottom-up |
 | Woodcutter | Forest | Fells whole natural trees with their leaves, replants the stumps, plants saplings on a grid. Trees up to 3 blocks outside the marked edges count too, at any height |
-| Miner | Quarry | Digs layer by layer from the top. A quarry marked on the surface goes 32 layers down; corners marked further apart vertically go deeper. Digging stops just above bedrock. Leaves a spiral stair along the walls so miners can always climb out. Torches, lanterns, ladders, scaffolding and rails you put in the pit are left alone |
+| Miner | Quarry | Digs layer by layer from the top. A quarry marked on the surface goes 82 layers down; corners marked further apart vertically go deeper. Digging stops just above bedrock. Leaves a spiral stair along the walls so miners can always climb out. Torches, lanterns, ladders, scaffolding and rails you put in the pit are left alone |
 | Farmer | Farm field | Tills grass and dirt near water, sows any seed in stock, harvests and replants |
 | Herder | Pasture | Shears sheep and breeds herds of fewer than 6 from the stockpile's feed. Slaughters adults beyond 10 for meat. Named, tamed or leashed animals and horses are left alone |
 | Fisher | Fishing spot | Casts into open water and lands catches from the fishing loot table |

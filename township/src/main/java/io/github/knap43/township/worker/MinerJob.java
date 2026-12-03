@@ -22,7 +22,7 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 final class MinerJob implements JobBehavior {
     private static final ItemStack PICK = new ItemStack(Items.IRON_PICKAXE);
-    static final int DEPTH = 32;
+    static final int DEPTH = 82;
 
     private BlockPos target;
     private int timer, total;
