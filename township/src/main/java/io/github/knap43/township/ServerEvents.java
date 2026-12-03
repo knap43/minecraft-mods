@@ -46,13 +46,14 @@ public final class ServerEvents {
         if (event.getEntity() instanceof ServerPlayer player) PacketDistributor.sendToAllPlayers(TownshipNetwork.syncOf(player));
     }
 
-    /** Miners shrug off falls into their pit and blocks shifting onto them. */
+    /** Miners shrug off falls into their pit, blocks shifting onto them and flooded tunnels. */
     @SubscribeEvent
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         if (!(event.getEntity() instanceof Villager v) || v.level().isClientSide || !v.hasData(TownshipRegistry.WORKER)) return;
         WorkerData d = v.getData(TownshipRegistry.WORKER);
         if (!d.hired() || d.job != Job.MINER) return;
-        if (event.getSource().is(DamageTypeTags.IS_FALL) || event.getSource().is(DamageTypes.IN_WALL)) event.setCanceled(true);
+        if (event.getSource().is(DamageTypeTags.IS_FALL) || event.getSource().is(DamageTypeTags.IS_DROWNING)
+                || event.getSource().is(DamageTypes.IN_WALL)) event.setCanceled(true);
     }
 
     @SubscribeEvent
