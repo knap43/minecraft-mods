@@ -55,9 +55,11 @@ final class HerderJob implements JobBehavior {
         }
         pick(c, area);
         if (target == null) {
-            if (c.deposit(HerderJob::keep) == WorkContext.Trip.BUSY) return;
-            c.status("Minding the herd");
+            WorkContext.Trip trip = c.deposit(HerderJob::keep);
+            if (trip == WorkContext.Trip.BUSY) return;
             cooldown = 80;
+            if (trip == WorkContext.Trip.EMPTY) return;
+            c.status("Minding the herd");
         }
     }
 

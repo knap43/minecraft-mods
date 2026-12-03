@@ -71,11 +71,13 @@ final class WoodcutterJob implements JobBehavior {
         }
         plantAt = findPlantingSpot(c, site);
         if (plantAt == null) {
-            if (c.deposit(this::keep) == WorkContext.Trip.BUSY) return;
+            WorkContext.Trip trip = c.deposit(this::keep);
+            if (trip == WorkContext.Trip.BUSY) return;
+            scanCooldown = 100;
+            if (trip == WorkContext.Trip.EMPTY) return;
             boolean saplings = c.count(st -> st.is(ItemTags.SAPLINGS)) > 0
                     || c.town.findContaining(c.level, c.villager.position(), st -> st.is(ItemTags.SAPLINGS)) != null;
             c.status(saplings ? "Waiting for the trees to grow" : "No trees here, and no saplings in storage");
-            scanCooldown = 100;
         }
     }
 

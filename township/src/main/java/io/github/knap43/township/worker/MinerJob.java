@@ -56,7 +56,9 @@ final class MinerJob implements JobBehavior {
             layer--;
         }
         if (target == null) {
-            if (c.deposit(s -> false) == WorkContext.Trip.BUSY) return;
+            WorkContext.Trip trip = c.deposit(s -> false);
+            if (trip == WorkContext.Trip.BUSY) return;
+            if (trip == WorkContext.Trip.EMPTY) return;
             c.status("Quarry dug out — mark a new one");
             c.idleAt(site.center());
             layer = bottom - 1;

@@ -121,7 +121,8 @@ public class TownHallBlockEntity extends BlockEntity {
     /** Chests and barrels within reach of the hall, refreshed every few seconds. */
     public List<BlockPos> containers(ServerLevel level) {
         long now = level.getGameTime();
-        if (now - containerCacheTime < 100) return containerCache;
+        // Compared this way round so the never-scanned value cannot overflow into "just scanned".
+        if (containerCacheTime != Long.MIN_VALUE && now - containerCacheTime < 100) return containerCache;
         containerCacheTime = now;
         List<BlockPos> found = new ArrayList<>();
         BlockPos hall = getBlockPos();

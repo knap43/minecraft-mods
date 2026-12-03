@@ -41,7 +41,8 @@ final class BuilderJob implements JobBehavior {
         }
         if (order == null) {
             c.hold(Job.BUILDER.tool());
-            if (c.deposit(s -> false) != WorkContext.Trip.BUSY) {
+            WorkContext.Trip trip = c.deposit(s -> false);
+            if (trip == WorkContext.Trip.DONE) {
                 c.status("No construction orders");
                 c.idleAt(c.town.getBlockPos());
             }

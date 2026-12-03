@@ -47,9 +47,11 @@ final class FarmerJob implements JobBehavior {
         }
         pick(c, site, seeds);
         if (target == null) {
-            if (c.deposit(FarmerJob::keep) == WorkContext.Trip.BUSY) return;
-            c.status(seeds ? "Waiting for the crops to ripen" : "Waiting for the crops — out of seeds");
+            WorkContext.Trip trip = c.deposit(FarmerJob::keep);
+            if (trip == WorkContext.Trip.BUSY) return;
             cooldown = 60;
+            if (trip == WorkContext.Trip.EMPTY) return;
+            c.status(seeds ? "Waiting for the crops to ripen" : "Waiting for the crops — out of seeds");
         }
     }
 
