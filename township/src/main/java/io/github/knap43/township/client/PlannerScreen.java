@@ -188,6 +188,7 @@ public final class PlannerScreen extends Screen {
         }
         minecraft.smartCull = false;
         minecraft.levelRenderer.needsUpdate();
+        IrisShaders.isometric(true);
 
         int x = 6;
         addRenderableWidget(Button.builder(Component.translatable("screen.township.done"), b -> onClose())
@@ -211,6 +212,7 @@ public final class PlannerScreen extends Screen {
     public void removed() {
         minecraft.smartCull = true;
         minecraft.levelRenderer.needsUpdate();
+        IrisShaders.isometric(false);
     }
 
     @Override

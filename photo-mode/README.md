@@ -27,6 +27,7 @@ While photo mode is on, the player stands still and normal keys (attack, use, ho
 - Freezing uses the game's own tick freeze, the same as `/tick freeze`, so mobs, water and particles hold still. On a server the world keeps moving; everything else works.
 - The camera can only show chunks the game has loaded around you.
 - Isometric mode disables smart culling while it is on, so frame rates can dip in dense areas.
+- With an Iris shader pack in use, isometric mode turns shaders off while it is on and back on afterwards. Shader packs assume a perspective camera and smear an orthographic view into a tunnel. Each switch reloads the pack, which takes a few seconds.
 
 ## Build (Arch)
 

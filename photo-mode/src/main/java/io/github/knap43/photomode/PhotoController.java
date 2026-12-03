@@ -138,6 +138,7 @@ public final class PhotoController {
         MC.options.hideGui = savedHideGui;
         MC.smartCull = savedSmartCull;
         MC.levelRenderer.needsUpdate();
+        IrisShaders.isometric(false);
         setServerFrozen(false);
         drainClicks();
         pendingPhoto = false;
@@ -154,6 +155,7 @@ public final class PhotoController {
             MC.options.setCameraType(savedCameraType);
             MC.smartCull = savedSmartCull;
         }
+        IrisShaders.isometric(false);
         active = false;
         camera = null;
         savedInput = null;
@@ -334,6 +336,7 @@ public final class PhotoController {
         // Smart culling assumes a perspective eye; it drops visible sections in orthographic view.
         MC.smartCull = !isometric && savedSmartCull;
         MC.levelRenderer.needsUpdate();
+        IrisShaders.isometric(active && isometric);
     }
 
     private static void applyDof() {
