@@ -1,9 +1,6 @@
 package io.github.knap43.township.client;
 
 import io.github.knap43.township.Township;
-import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.model.geom.builders.CubeDeformation;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.world.entity.EntityType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -25,16 +22,12 @@ public final class TownshipClient {
         NeoForge.EVENT_BUS.addListener(VillagerVoices::onSound);
     }
 
-    /**
-     * Villagers get their own copy of the player geometry. Animation packs written for players
-     * (Fresh Moves and the like, through Entity Model Features) target the player layer and move
-     * only the base parts, which would leave hair, hats and clothing floating apart.
-     */
+    /** Villagers get their own player-shaped model, with the outer skin layers fused to the limbs. */
     private static void layers(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(HumanVillagerRenderer.LAYER,
-                () -> LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64));
+                () -> VillagerMesh.create(false));
         event.registerLayerDefinition(HumanVillagerRenderer.LAYER_SLIM,
-                () -> LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, true), 64, 64));
+                () -> VillagerMesh.create(true));
     }
 
     private static void renderers(EntityRenderersEvent.RegisterRenderers event) {

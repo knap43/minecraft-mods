@@ -35,7 +35,7 @@ Villagers are drawn with the player model and a generated skin: body shape, skin
 
 The **character creator** opens the first time you join a world. It offers the same choices and shows them live on your character. **Keep my skin** keeps your usual Minecraft skin. You can reopen it any time with `/township appearance`. Everyone on a server sees each other's chosen looks.
 
-Villagers no longer make the vanilla "hrmm" sounds: their chatter, trade grunts and celebrations are silent, and when hurt or killed they sound like players. Workstation sounds are unchanged. They use their own copy of the player model, so animation packs made for players, such as Fresh Moves, leave them alone instead of pulling their hair, hats and clothing out of place.
+Villagers no longer make the vanilla "hrmm" sounds: their chatter, trade grunts and celebrations are silent, and when hurt or killed they sound like players. Workstation sounds are unchanged. They use their own version of the player model in which hair, hats and clothing are built into the head, body and limbs they cover, so animations, including those from other mods and packs, can never pull them apart.
 
 ### MCA skin packs
 
