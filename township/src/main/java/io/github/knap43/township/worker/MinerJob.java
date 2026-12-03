@@ -35,14 +35,11 @@ final class MinerJob implements JobBehavior {
     private static final int TORCH_EVERY = 5;
     /** An upright timber post every this-many blocks along each wall. */
     private static final int POST_EVERY = 4;
-    private static final int TIMBER_FETCH = 32;
 
     private BlockPos target;
     private int timer, total;
     private int layer = Integer.MAX_VALUE;
     private int siteId = -1;
-    /** Set when a layer could not be shored up for want of logs. */
-    private boolean wantLogs;
 
     @Override
     public void tick(WorkContext c) {
@@ -63,19 +60,6 @@ final class MinerJob implements JobBehavior {
             return;
         }
         if (c.nearlyFull() && c.deposit(MinerJob::keep) != WorkContext.Trip.DONE) return;
-        if (wantLogs && c.count(MinerJob::isLog) == 0) {
-            wantLogs = false;
-            Item log = mostLogs(c.town.stock(c.level));
-            if (log != null) {
-                WorkContext.Trip trip = c.fetch(Map.of(log, TIMBER_FETCH));
-                if (trip == WorkContext.Trip.BUSY) {
-                    wantLogs = true;
-                    return;
-                }
-                // Back from the stockpile: look over the pit from the top and shore up what was skipped.
-                if (trip == WorkContext.Trip.DONE) layer = site.max.getY();
-            }
-        }
 
         int bottom = bottom(c, site);
         while (layer >= bottom) {
@@ -106,19 +90,18 @@ final class MinerJob implements JobBehavior {
         return Math.max(c.level.getMinBuildHeight() + 5, deepest);
     }
 
-    /** A little building stone is kept back to patch the stairs, and logs for the timbering. */
+    /** A little building stone is kept back to patch the stairs. */
     private static boolean keep(ItemStack s) {
-        return (s.is(Items.COBBLESTONE) || s.is(Items.COBBLED_DEEPSLATE)) && s.getCount() <= 16 || isLog(s);
+        return (s.is(Items.COBBLESTONE) || s.is(Items.COBBLED_DEEPSLATE)) && s.getCount() <= 16;
     }
 
     private static boolean isLog(ItemStack s) {
         return s.is(ItemTags.LOGS) && s.getItem() instanceof BlockItem;
     }
 
-    /** The kind of log the stockpile holds most of. */
-    @Nullable
+    /** The kind of log the stockpile holds most of, or oak if it holds none. */
     private static Item mostLogs(Map<Item, Integer> stock) {
-        Item best = null;
+        Item best = Items.OAK_LOG;
         int most = 0;
         for (Map.Entry<Item, Integer> e : stock.entrySet()) {
             if (e.getValue() > most && isLog(new ItemStack(e.getKey()))) {
@@ -132,38 +115,33 @@ final class MinerJob implements JobBehavior {
     /**
      * Timbers the walls beside a dug-out layer, set into the rock like mine-shaft framing so the
      * stair along the rim stays clear: an upright post every few blocks on every layer, and on
-     * every torch layer a beam along the whole wall.
+     * every torch layer a beam along the whole wall. The timber costs nothing; it is cut in the
+     * town's most common wood, so the framing matches what the woodcutters bring in.
      */
     private void shore(WorkContext c, WorkSite site, int y) {
+        Item wood = mostLogs(c.town.stock(c.level));
         boolean beamLayer = (site.max.getY() - y) % TORCH_EVERY == TORCH_EVERY - 1;
         int x0 = site.min.getX(), x1 = site.max.getX(), z0 = site.min.getZ(), z1 = site.max.getZ();
         for (int z = z0; z <= z1; z++) {
             boolean post = (z - z0) % POST_EVERY == 0 || z == z1;
             if (!post && !beamLayer) continue;
             Direction.Axis axis = post ? Direction.Axis.Y : Direction.Axis.Z;
-            timber(c, new BlockPos(x0 - 1, y, z), axis);
-            timber(c, new BlockPos(x1 + 1, y, z), axis);
+            timber(c, new BlockPos(x0 - 1, y, z), axis, wood);
+            timber(c, new BlockPos(x1 + 1, y, z), axis, wood);
         }
         for (int x = x0; x <= x1; x++) {
             boolean post = (x - x0) % POST_EVERY == 0 || x == x1;
             if (!post && !beamLayer) continue;
             Direction.Axis axis = post ? Direction.Axis.Y : Direction.Axis.X;
-            timber(c, new BlockPos(x, y, z0 - 1), axis);
-            timber(c, new BlockPos(x, y, z1 + 1), axis);
+            timber(c, new BlockPos(x, y, z0 - 1), axis, wood);
+            timber(c, new BlockPos(x, y, z1 + 1), axis, wood);
         }
     }
 
-    /** Swaps the wall block at {@code pos} for a log from the satchel. */
-    private void timber(WorkContext c, BlockPos pos, Direction.Axis axis) {
+    /** Swaps the wall block at {@code pos} for a log of {@code kind}. */
+    private static void timber(WorkContext c, BlockPos pos, Direction.Axis axis, Item kind) {
         BlockState world = c.level.getBlockState(pos);
         if (world.is(BlockTags.LOGS) || ConstructionOrder.obstructed(c.level, pos, world)) return;
-        ItemStack log = c.peek(MinerJob::isLog);
-        if (log.isEmpty()) {
-            wantLogs = true;
-            return;
-        }
-        Item kind = log.getItem();
-        c.take(st -> st.is(kind), 1);
         // The rock goes into the satchel and the log takes its place in one step, so a torch hanging
         // on this block never loses its hold.
         if (!world.isAir() && !(world.getBlock() instanceof LiquidBlock)) {
