@@ -1,0 +1,21 @@
+{
+  "name": "Town Wall",
+  "description": "Nine blocks of stone town wall with a walkway and battlements on the far side. Place them end to end to ring the town.",
+  "palette": {
+    "C": "minecraft:cobblestone",
+    "B": "minecraft:stone_bricks",
+    "A": "minecraft:stone_bricks",
+    "s": "minecraft:smooth_stone",
+    "W": "minecraft:stone_brick_wall",
+    "T": "minecraft:lantern[hanging=false]"
+  },
+  "layers": [
+    ["CCCCCCCCC", "CCCCCCCCC", "CCCCCCCCC"],
+    ["CCCCCCCCC", "CCCCCCCCC", "CCCCCCCCC"],
+    ["BBBBBBBBB", "BBBBBBBBB", "BBBBBBBBB"],
+    ["BBBBBBBBB", "BBBBBBBBB", "BBBBBBBBB"],
+    ["BBBBBBBBB", "sssssssss", "sssssssss"],
+    ["A.A.A.A.A", ".........", "........."],
+    ["T W W W T", "         ", "         "]
+  ]
+}

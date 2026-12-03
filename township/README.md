@@ -33,7 +33,9 @@ Sites must lie within 128 blocks of the hall and be at most 64 blocks across. Wo
 
 **Wood.** Wood types are interchangeable. When a builder starts an order, it picks the wood the stockpile holds most of, and every wooden block in the building is made of that wood. If the design calls for oak fences and spruce planks but the chests hold birch, the result is birch fences and birch planks. Crimson and warped woods swap logs for stems, and bamboo uses bamboo blocks. Until a wood is chosen, the town hall asks for "Logs (any wood)".
 
-Cottage, Storehouse, Farm Plot, Well, Animal Pen, Watchtower, Lamp Post, Road, Stone Road, Wooden Bridge, Stone Bridge.
+Cottage, Storehouse, Farm Plot, Well, Animal Pen, Watchtower, Lamp Post, Road, Stone Road, Wooden Bridge, Stone Bridge, Stone House, Smithy, Stone Tower, Town Wall, Gatehouse.
+
+**Stone buildings** are built mostly from cobblestone, which builders turn into stone bricks, smooth stone and stairs themselves. They add a little andesite for trim and some wood for doors, floors and roof beams. The Smithy's anvil, blast furnace and smithing table take about 40 raw iron. **Town Wall** pieces are 9 blocks long, with the battlements on the side facing away from you when placed, so the walkway faces the town. Lay them end to end, and put a **Gatehouse** where a road passes through.
 
 **Bridges** are 15 blocks long and start where you click. Click the last block of the bank and turn the ghost with **R** until it reaches across to the far side. Its deck is level with the block you click, and its piers go three blocks down into the water. For a wider river, place a second bridge starting where the first one ends.
 

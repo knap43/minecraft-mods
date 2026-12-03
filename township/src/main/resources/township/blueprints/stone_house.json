@@ -1,0 +1,36 @@
+{
+  "name": "Stone House",
+  "description": "A sturdy two-bed home of stone brick on a cobble footing, with a stone-brick roof on a spruce ridge beam.",
+  "palette": {
+    "C": "minecraft:cobblestone",
+    "B": "minecraft:stone_bricks",
+    "A": "minecraft:polished_andesite",
+    "P": "minecraft:spruce_planks",
+    "b": "minecraft:white_bed[facing=north,part=head]",
+    "f": "minecraft:white_bed[facing=north,part=foot]",
+    "T": "minecraft:crafting_table",
+    "F": "minecraft:furnace[facing=south]",
+    "K": "minecraft:chest[facing=west]",
+    "D": "minecraft:spruce_door[facing=north,half=lower,hinge=left]",
+    "d": "minecraft:spruce_door[facing=north,half=upper,hinge=left]",
+    "G": "minecraft:glass_pane",
+    "t": "minecraft:wall_torch[facing=south]",
+    "N": "minecraft:lantern[hanging=true]",
+    "S": "minecraft:stone_brick_stairs[facing=south]",
+    "n": "minecraft:stone_brick_stairs[facing=north]",
+    "R": "minecraft:spruce_log[axis=x]",
+    "H": "minecraft:stone_brick_slab[type=bottom]"
+  },
+  "layers": [
+    ["         ", "CCCCCCCCC", "CPPPPPPPC", "CPPPPPPPC", "CPPPPPPPC", "CPPPPPPPC", "CPPPPPPPC", "CCCCCCCCC", "         "],
+    ["         ", "ABBBBBBBA", "Bbb..TFKB", "Bff.....B", "B.......B", "B......KB", "B.......B", "ABBBDBBBA", "         "],
+    ["         ", "ABGBBBGBA", "B.......B", "B.......B", "G.......G", "B.......B", "B.......B", "ABGBdBGBA", "   t t   "],
+    ["         ", "ABBBBBBBA", "B.......B", "B.......B", "B...N...B", "B.......B", "B.......B", "ABBBBBBBA", "         "],
+    ["SSSSSSSSS", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "nnnnnnnnn"],
+    ["         ", "SSSSSSSSS", "B       B", "B       B", "B       B", "B       B", "B       B", "nnnnnnnnn", "         "],
+    ["         ", "         ", "SSSSSSSSS", "B       B", "B       B", "B       B", "nnnnnnnnn", "         ", "         "],
+    ["         ", "         ", "         ", "SSSSSSSSS", "B       B", "nnnnnnnnn", "         ", "         ", "         "],
+    ["         ", "         ", "         ", "         ", "RRRRRRRRR", "         ", "         ", "         ", "         "],
+    ["         ", "         ", "         ", "         ", "HHHHHHHHH", "         ", "         ", "         ", "         "]
+  ]
+}

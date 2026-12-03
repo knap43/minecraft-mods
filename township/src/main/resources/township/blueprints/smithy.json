@@ -1,0 +1,38 @@
+{
+  "name": "Smithy",
+  "description": "An open-fronted stone forge with a blast furnace, furnace, anvil, smithing table and grindstone, and a smoking chimney.",
+  "palette": {
+    "C": "minecraft:cobblestone",
+    "Q": "minecraft:stone_bricks",
+    "B": "minecraft:stone_bricks",
+    "A": "minecraft:polished_andesite",
+    "P": "minecraft:spruce_planks",
+    "L": "minecraft:spruce_log[axis=x]",
+    "G": "minecraft:glass_pane",
+    "X": "minecraft:blast_furnace[facing=south]",
+    "F": "minecraft:furnace[facing=south]",
+    "M": "minecraft:smithing_table",
+    "W": "minecraft:grindstone[face=floor,facing=south]",
+    "Y": "minecraft:barrel[facing=up]",
+    "V": "minecraft:anvil[facing=east]",
+    "K": "minecraft:chest[facing=east]",
+    "N": "minecraft:lantern[hanging=true]",
+    "O": "minecraft:campfire[lit=true,signal_fire=false,facing=south]",
+    "S": "minecraft:stone_brick_stairs[facing=south]",
+    "n": "minecraft:stone_brick_stairs[facing=north]",
+    "R": "minecraft:spruce_log[axis=x]",
+    "H": "minecraft:stone_brick_slab[type=bottom]"
+  },
+  "layers": [
+    ["         ", "CCCCCCCCC", "CQQQQQQQC", "CQQQQQQQC", "CQQQQQQQC", "CQQQQQQQC", "CQQQQQQQC", "CCCCCCCCC", "         "],
+    ["         ", "BBBBBBBBB", "BXF.M.WYB", "B.......B", "B...V...B", "BK......B", "B.......B", "A...A...A", "         "],
+    ["         ", "BBBBBBBBB", "B.......B", "B.......B", "G.......G", "B.......B", "B.......B", "A...A...A", "         "],
+    ["         ", "BBBBBBBBB", "B.......B", "B.......B", "B...N...B", "B.......B", "B.......B", "ALLLALLLA", "         "],
+    ["SSSSSSSSS", "PBPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "nnnnnnnnn"],
+    ["         ", "SBSSSSSSS", "B       B", "B       B", "B       B", "B       B", "B       B", "nnnnnnnnn", "         "],
+    ["         ", " B       ", "SSSSSSSSS", "B       B", "B       B", "B       B", "nnnnnnnnn", "         ", "         "],
+    ["         ", " B       ", "         ", "SSSSSSSSS", "B       B", "nnnnnnnnn", "         ", "         ", "         "],
+    ["         ", " B       ", "         ", "         ", "RRRRRRRRR", "         ", "         ", "         ", "         "],
+    ["         ", " O       ", "         ", "         ", "HHHHHHHHH", "         ", "         ", "         ", "         "]
+  ]
+}

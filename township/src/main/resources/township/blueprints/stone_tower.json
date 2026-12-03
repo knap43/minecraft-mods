@@ -1,0 +1,32 @@
+{
+  "name": "Stone Tower",
+  "description": "A round-cornered stone keep, eleven blocks tall, with ladders to two floors and a battlemented lookout on top.",
+  "palette": {
+    "C": "minecraft:cobblestone",
+    "B": "minecraft:stone_bricks",
+    "A": "minecraft:polished_andesite",
+    "P": "minecraft:spruce_planks",
+    "Q": "minecraft:stone_bricks",
+    "Z": "minecraft:ladder[facing=south]",
+    "D": "minecraft:spruce_door[facing=north,half=lower,hinge=left]",
+    "d": "minecraft:spruce_door[facing=north,half=upper,hinge=left]",
+    "I": "minecraft:iron_bars",
+    "t": "minecraft:wall_torch[facing=south]",
+    "N": "minecraft:lantern[hanging=true]",
+    "T": "minecraft:lantern[hanging=false]"
+  },
+  "layers": [
+    [" CCCCC ", "CCCCCCC", "CCCCCCC", "CCCCCCC", "CCCCCCC", "CCCCCCC", " CCCCC ", "       "],
+    [" CCCCC ", "CC.Z.CC", "C.....C", "C.....C", "C.....C", "CC...CC", " CCDCC ", "       "],
+    [" BBBBB ", "BB.Z.BB", "B.....B", "B.....B", "B.....B", "BB...BB", " BBdBB ", "       "],
+    [" BBIBB ", "BB.Z.BB", "B.....B", "I.....I", "B.....B", "BB...BB", " BBBBB ", "   t   "],
+    [" BBBBB ", "BB.Z.BB", "B.....B", "B.....B", "B.N...B", "BB...BB", " BBBBB ", "       "],
+    [" AAAAA ", "AAPZPAA", "APPPPPA", "APPPPPA", "APPPPPA", "AAPPPAA", " AAAAA ", "       "],
+    [" BBBBB ", "BB.Z.BB", "B.....B", "B.....B", "B.....B", "BB...BB", " BBBBB ", "       "],
+    [" BBIBB ", "BB.Z.BB", "B.....B", "I.....I", "B.....B", "BB...BB", " BBIBB ", "       "],
+    [" BBBBB ", "BB.Z.BB", "B.....B", "B.....B", "B.....B", "BB...BB", " BBBBB ", "       "],
+    [" BBBBB ", "BB.Z.BB", "B.....B", "B.....B", "B...N.B", "BB...BB", " BBBBB ", "       "],
+    [" AAAAA ", "AAQZQAA", "AQQQQQA", "AQQQQQA", "AQQQQQA", "AAQQQAA", " AAAAA ", "       "],
+    [" B.B.B ", "B.....B", ".......", "B..T..B", ".......", "B.....B", " B.B.B ", "       "]
+  ]
+}

@@ -1,3 +1,3 @@
 {
-  "blueprints": ["cottage", "storehouse", "farm_plot", "well", "animal_pen", "watchtower", "lamp_post", "road", "stone_road", "wooden_bridge", "stone_bridge"]
+  "blueprints": ["cottage", "storehouse", "farm_plot", "well", "animal_pen", "watchtower", "lamp_post", "road", "stone_road", "wooden_bridge", "stone_bridge", "stone_house", "smithy", "stone_tower", "town_wall", "gatehouse"]
 }

@@ -1,0 +1,25 @@
+{
+  "name": "Gatehouse",
+  "description": "An arched stone gateway between two turrets, for a road through the town wall.",
+  "palette": {
+    "C": "minecraft:cobblestone",
+    "B": "minecraft:stone_bricks",
+    "A": "minecraft:polished_andesite",
+    "w": "minecraft:stone_brick_stairs[facing=west,half=top]",
+    "e": "minecraft:stone_brick_stairs[facing=east,half=top]",
+    "T": "minecraft:lantern[hanging=false]",
+    "u": "minecraft:wall_torch[facing=north]",
+    "t": "minecraft:wall_torch[facing=south]"
+  },
+  "layers": [
+    ["         ", "CCCCCCCCC", "CCCCCCCCC", "CCCCCCCCC", "CCCCCCCCC", "CCCCCCCCC", "         "],
+    ["         ", "CCC...CCC", "CCC...CCC", "CCC...CCC", "CCC...CCC", "CCC...CCC", "         "],
+    ["         ", "BBB...BBB", "BBB...BBB", "BBB...BBB", "BBB...BBB", "BBB...BBB", "         "],
+    ["  u   u  ", "BBB...BBB", "BBB...BBB", "BBB...BBB", "BBB...BBB", "BBB...BBB", "  t   t  "],
+    ["         ", "BBBw.eBBB", "BBBw.eBBB", "BBBw.eBBB", "BBBw.eBBB", "BBBw.eBBB", "         "],
+    ["         ", "AAAAAAAAA", "BBBBBBBBB", "BBBBBBBBB", "BBBBBBBBB", "AAAAAAAAA", "         "],
+    ["         ", "BBB.B.BBB", "BB.....BB", "BB.....BB", "BB.....BB", "BBB.B.BBB", "         "],
+    ["         ", "BB     BB", "BB     BB", "BB     BB", "BB     BB", "BB     BB", "         "],
+    ["         ", "BB     BB", "T.     .T", "BB     BB", "..     ..", "BB     BB", "         "]
+  ]
+}
