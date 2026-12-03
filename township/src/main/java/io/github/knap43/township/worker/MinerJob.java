@@ -13,10 +13,13 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Digs the quarry out layer by layer from the top. One block on the rim of each layer is left
- * standing, stepping down and around the walls, so the pit always has a staircase out.
+ * standing, stepping down and around the walls, so the pit always has a staircase out. A quarry
+ * marked on the surface goes {@link #DEPTH} layers down; corners marked further apart vertically
+ * set a deeper bottom. Digging stops a few blocks above the bottom of the world.
  */
 final class MinerJob implements JobBehavior {
     private static final ItemStack PICK = new ItemStack(Items.IRON_PICKAXE);
+    static final int DEPTH = 32;
 
     private BlockPos target;
     private int timer, total;
@@ -43,7 +46,8 @@ final class MinerJob implements JobBehavior {
         }
         if (c.nearlyFull() && c.deposit(MinerJob::keep) != WorkContext.Trip.DONE) return;
 
-        while (layer >= site.min.getY()) {
+        int bottom = bottom(c, site);
+        while (layer >= bottom) {
             target = nearestInLayer(c, site, layer);
             if (target != null) {
                 fixStair(c, site, layer);
@@ -55,11 +59,16 @@ final class MinerJob implements JobBehavior {
             if (c.deposit(s -> false) == WorkContext.Trip.BUSY) return;
             c.status("Quarry dug out — mark a new one");
             c.idleAt(site.center());
-            layer = site.min.getY() - 1;
+            layer = bottom - 1;
             return;
         }
         timer = 0;
         total = c.breakTime(target);
+    }
+
+    static int bottom(WorkContext c, WorkSite site) {
+        int deepest = Math.min(site.min.getY(), site.max.getY() - DEPTH + 1);
+        return Math.max(c.level.getMinBuildHeight() + 5, deepest);
     }
 
     /** A little building stone is kept back to patch the stairs. */

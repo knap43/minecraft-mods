@@ -13,6 +13,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 import java.util.ArrayDeque;
@@ -71,7 +72,9 @@ final class WoodcutterJob implements JobBehavior {
         plantAt = findPlantingSpot(c, site);
         if (plantAt == null) {
             if (c.deposit(this::keep) == WorkContext.Trip.BUSY) return;
-            c.status("Waiting for the trees to grow");
+            boolean saplings = c.count(st -> st.is(ItemTags.SAPLINGS)) > 0
+                    || c.town.findContaining(c.level, c.villager.position(), st -> st.is(ItemTags.SAPLINGS)) != null;
+            c.status(saplings ? "Waiting for the trees to grow" : "No trees here, and no saplings in storage");
             scanCooldown = 100;
         }
     }
@@ -158,24 +161,39 @@ final class WoodcutterJob implements JobBehavior {
         plantAt = null;
     }
 
-    /** The nearest tree trunk base inside the forest: a natural log on soil with leaves around it. */
+    /**
+     * The nearest tree trunk base in the forest: a natural log standing on soil, with leaves of its
+     * own. Each column is followed down from the surface to the ground, so it does not matter at
+     * what height the corners were marked.
+     */
     private BlockPos findTree(WorkContext c, BoundingBox box) {
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
-        int top = Math.min(box.maxY(), box.minY() + 12);
-        for (BlockPos p : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), top, box.maxZ())) {
-            BlockState s = c.level.getBlockState(p);
-            if (!s.is(BlockTags.LOGS) || !WorkContext.isSoil(c.level.getBlockState(p.below()))) continue;
-            if (notTrees.contains(p)) continue;
-            double d = p.distToCenterSqr(c.villager.position());
-            if (d < bestDist) {
-                BlockPos candidate = p.immutable();
-                if (!hasNaturalLeaves(c, candidate)) {
-                    notTrees.add(candidate);
-                    continue;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        int floor = box.minY() - 16;
+        for (int x = box.minX(); x <= box.maxX(); x++) {
+            for (int z = box.minZ(); z <= box.maxZ(); z++) {
+                int top = c.level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+                for (int y = top; y > floor; y--) {
+                    p.set(x, y, z);
+                    BlockState s = c.level.getBlockState(p);
+                    if (s.is(BlockTags.LOGS)) {
+                        if (!WorkContext.isSoil(c.level.getBlockState(p.below()))) continue;
+                        BlockPos candidate = p.immutable();
+                        double d = candidate.distToCenterSqr(c.villager.position());
+                        if (d < bestDist && !notTrees.contains(candidate)) {
+                            if (hasNaturalLeaves(c, candidate)) {
+                                best = candidate;
+                                bestDist = d;
+                            } else {
+                                notTrees.add(candidate);
+                            }
+                        }
+                        break;
+                    }
+                    if (s.isAir() || s.is(BlockTags.LEAVES) || s.canBeReplaced()) continue;
+                    break;
                 }
-                best = candidate;
-                bestDist = d;
             }
         }
         return best;
