@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GGG",
+    "PSP",
+    "W W"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass_pane"
+    },
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "S": {
+      "tag": "minecraft:wool"
+    },
+    "W": {
+      "item": "ironhorse:wheelset"
+    }
+  },
+  "result": {
+    "id": "ironhorse:passenger_car",
+    "count": 1
+  }
+}

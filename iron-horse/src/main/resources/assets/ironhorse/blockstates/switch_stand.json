@@ -1,0 +1,68 @@
+{
+  "variants": {
+    "diverging=false,facing=north,powered=false": {
+      "model": "ironhorse:block/switch_stand",
+      "y": 0
+    },
+    "diverging=false,facing=north,powered=true": {
+      "model": "ironhorse:block/switch_stand",
+      "y": 0
+    },
+    "diverging=true,facing=north,powered=false": {
+      "model": "ironhorse:block/switch_stand_diverging",
+      "y": 0
+    },
+    "diverging=true,facing=north,powered=true": {
+      "model": "ironhorse:block/switch_stand_diverging",
+      "y": 0
+    },
+    "diverging=false,facing=east,powered=false": {
+      "model": "ironhorse:block/switch_stand",
+      "y": 90
+    },
+    "diverging=false,facing=east,powered=true": {
+      "model": "ironhorse:block/switch_stand",
+      "y": 90
+    },
+    "diverging=true,facing=east,powered=false": {
+      "model": "ironhorse:block/switch_stand_diverging",
+      "y": 90
+    },
+    "diverging=true,facing=east,powered=true": {
+      "model": "ironhorse:block/switch_stand_diverging",
+      "y": 90
+    },
+    "diverging=false,facing=south,powered=false": {
+      "model": "ironhorse:block/switch_stand",
+      "y": 180
+    },
+    "diverging=false,facing=south,powered=true": {
+      "model": "ironhorse:block/switch_stand",
+      "y": 180
+    },
+    "diverging=true,facing=south,powered=false": {
+      "model": "ironhorse:block/switch_stand_diverging",
+      "y": 180
+    },
+    "diverging=true,facing=south,powered=true": {
+      "model": "ironhorse:block/switch_stand_diverging",
+      "y": 180
+    },
+    "diverging=false,facing=west,powered=false": {
+      "model": "ironhorse:block/switch_stand",
+      "y": 270
+    },
+    "diverging=false,facing=west,powered=true": {
+      "model": "ironhorse:block/switch_stand",
+      "y": 270
+    },
+    "diverging=true,facing=west,powered=false": {
+      "model": "ironhorse:block/switch_stand_diverging",
+      "y": 270
+    },
+    "diverging=true,facing=west,powered=true": {
+      "model": "ironhorse:block/switch_stand_diverging",
+      "y": 270
+    }
+  }
+}

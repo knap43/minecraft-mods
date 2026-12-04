@@ -1,0 +1,29 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "ironhorse"
+version = "1.0.0"
+displayName = "Iron Horse"
+authors = "knap43"
+description = '''
+Big coal-fired steam trains on wide railways, without the engineering degree.
+Lay track by clicking where it starts and where it ends, place a locomotive and
+its cars, shovel in coal, top up the water and drive. Stations make trains shuttle
+on their own.
+'''
+
+[[dependencies.ironhorse]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.ironhorse]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.21.2)"
+ordering = "NONE"
+side = "BOTH"

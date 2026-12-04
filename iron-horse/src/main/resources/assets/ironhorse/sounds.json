@@ -1,0 +1,29 @@
+{
+  "chuff": {
+    "subtitle": "subtitles.ironhorse.chuff",
+    "sounds": [
+      {
+        "name": "ironhorse:chuff",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "whistle": {
+    "subtitle": "subtitles.ironhorse.whistle",
+    "sounds": [
+      {
+        "name": "ironhorse:whistle",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "clack": {
+    "subtitle": "subtitles.ironhorse.clack",
+    "sounds": [
+      {
+        "name": "ironhorse:clack",
+        "attenuation_distance": 24
+      }
+    ]
+  }
+}

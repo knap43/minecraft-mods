@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "I I",
+    "ICI",
+    "W W"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "minecraft:cauldron"
+    },
+    "W": {
+      "item": "ironhorse:wheelset"
+    }
+  },
+  "result": {
+    "id": "ironhorse:tender",
+    "count": 1
+  }
+}
