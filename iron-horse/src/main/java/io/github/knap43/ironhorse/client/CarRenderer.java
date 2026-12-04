@@ -69,6 +69,7 @@ public final class CarRenderer extends EntityRenderer<TrainCar> {
         pose.mulPose(Axis.XP.rotationDegrees(-pitch));
         drawBlocks(car, s, pose, buffers, light, partial);
         drawBogies(car, s, pose, buffers, light, partial);
+        drawCouplings(car, s, pose, buffers, light);
         pose.popPose();
         super.render(car, entityYaw, partial, pose, buffers, light);
     }
@@ -152,6 +153,37 @@ public final class CarRenderer extends EntityRenderer<TrainCar> {
                 k.box(rx - 0.035, y + dy - 0.05, z0 + dz - 0.07, rx + 0.035, y + dy + 0.05, z1 + dz + 0.07);
             }
             start = i;
+        }
+    }
+
+    /** Height of the couplings above the rails: just under a floor built on the bogies. */
+    private static final double COUPLER_Y = 0.5;
+
+    /**
+     * At each coupled end, half of what joins it to the next car: a drawbar with its link, and a pair of sprung
+     * buffers. The two halves meet in the middle of the gap between the cars.
+     */
+    private static void drawCouplings(TrainCar car, CarStructure s, PoseStack pose, MultiBufferSource buffers, int light) {
+        if (!car.coupledFront() && !car.coupledRear()) return;
+        Kit k = new Kit(pose, buffers.getBuffer(RenderType.entityCutout(TextureAtlas.LOCATION_BLOCKS)), light);
+        double half = io.github.knap43.ironhorse.entity.CarSpec.GAP / 2;
+        for (int dir = -1; dir <= 1; dir += 2) {
+            if (dir > 0 ? !car.coupledFront() : !car.coupledRear()) continue;
+            double end = dir > 0 ? s.maxZ + 0.5 - s.zMid : s.minZ - 0.5 - s.zMid;
+            double tip = end + dir * (half + 0.02);
+            // The drawbar and the link hanging between the hooks.
+            k.tex("iron_block", 0x5A5A60);
+            k.box(-0.08, COUPLER_Y - 0.07, end, 0.08, COUPLER_Y + 0.07, tip);
+            k.tex("iron_block", 0x8A8A90);
+            k.box(-0.13, COUPLER_Y - 0.12, tip - dir * 0.14, 0.13, COUPLER_Y - 0.02, tip);
+            // Buffers: a stem and a round head on either side, touching the neighbour's.
+            for (int side = -1; side <= 1; side += 2) {
+                double x = side * 0.75;
+                k.tex("black_concrete", 0x3A3A3E);
+                k.prismZ(x, COUPLER_Y, Math.min(end, end + dir * (half - 0.12)), Math.max(end, end + dir * (half - 0.12)), 0.09, 8, 0, false);
+                k.tex("iron_block", 0xB0B0B4);
+                k.prismZ(x, COUPLER_Y, Math.min(tip - dir * 0.1, tip), Math.max(tip - dir * 0.1, tip), 0.17, 10, 0, true);
+            }
         }
     }
 

@@ -66,6 +66,8 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
     private static final EntityDataAccessor<Float> SPEED = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> FLIPPED = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> AUTO = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.BOOLEAN);
+    /** Which of the car's own ends are coupled to a neighbour: 1 the front, 2 the rear. */
+    private static final EntityDataAccessor<Byte> COUPLED = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<String> STATUS = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.STRING);
     /** Who sits where: passenger entity id to seat number. */
     private static final EntityDataAccessor<CompoundTag> SEATS = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.COMPOUND_TAG);
@@ -135,6 +137,7 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
         b.define(FLIPPED, false);
         b.define(AUTO, false);
         b.define(STATUS, "");
+        b.define(COUPLED, (byte) 0);
         b.define(SEATS, new CompoundTag());
     }
 
@@ -221,6 +224,14 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
 
     public float bodyPitch() {
         return entityData.get(PITCH);
+    }
+
+    public boolean coupledFront() {
+        return (entityData.get(COUPLED) & 1) != 0;
+    }
+
+    public boolean coupledRear() {
+        return (entityData.get(COUPLED) & 2) != 0;
     }
 
     public boolean isFlipped() {
@@ -461,6 +472,10 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
             c.headId = lead.getUUID();
             c.train = c == lead ? t : null;
             c.entityData.set(FLIPPED, t.flipped.get(i));
+            // Towards the train's front lies car i - 1; a car turned round has its own rear that way.
+            boolean ahead = i > 0, behind = i < cars.size() - 1;
+            boolean front = t.flipped.get(i) ? behind : ahead, rear = t.flipped.get(i) ? ahead : behind;
+            c.entityData.set(COUPLED, (byte) ((front ? 1 : 0) | (rear ? 2 : 0)));
             c.entityData.set(AUTO, false);
             c.entityData.set(STATUS, "");
         }
@@ -486,6 +501,7 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
         if (h != null && h.train != null) h.removeFromTrain(sl, getUUID());
         train = null;
         headId = null;
+        entityData.set(COUPLED, (byte) 0);
     }
 
     /** Uncouples the train in front of car {@code index}. */
