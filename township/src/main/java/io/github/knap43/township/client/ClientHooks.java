@@ -28,6 +28,10 @@ public final class ClientHooks {
         ClientLooks.setPlayer(sync.player(), sync.enabled(), sync.appearance());
     }
 
+    public static void workerOutfit(TownshipNetwork.WorkerOutfit outfit) {
+        ClientLooks.setOutfit(outfit.villager(), outfit.outfit());
+    }
+
     public static void openCreator(TownshipNetwork.OpenCreator open) {
         pendingCreator = open;
     }

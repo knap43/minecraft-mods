@@ -15,6 +15,9 @@ public final class WorkerData implements INBTSerializable<CompoundTag> {
     public Job job = Job.NONE;
     public int site = -1;
     public final ItemStackHandler inventory = new ItemStackHandler(12);
+    /** The villager's own profession, level, experience and trades, set aside while it is hired. */
+    @Nullable
+    CompoundTag heldProfession;
 
     // Not saved: rebuilt as the worker goes about its day.
     public String status = "Getting ready";
@@ -26,6 +29,9 @@ public final class WorkerData implements INBTSerializable<CompoundTag> {
     @Nullable
     WorkContext context;
     long dangerUntil;
+    /** The outfit last told to watching clients, or null if none was sent yet. */
+    @Nullable
+    String sentOutfit;
 
     public boolean hired() {
         return hall != null;
@@ -38,6 +44,7 @@ public final class WorkerData implements INBTSerializable<CompoundTag> {
         tag.putString("job", job.name());
         tag.putInt("site", site);
         tag.put("inventory", inventory.serializeNBT(provider));
+        if (heldProfession != null) tag.put("held_profession", heldProfession);
         return tag;
     }
 
@@ -51,5 +58,6 @@ public final class WorkerData implements INBTSerializable<CompoundTag> {
         }
         site = tag.contains("site") ? tag.getInt("site") : -1;
         inventory.deserializeNBT(provider, tag.getCompound("inventory"));
+        heldProfession = tag.contains("held_profession") ? tag.getCompound("held_profession") : null;
     }
 }

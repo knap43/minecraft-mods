@@ -85,6 +85,20 @@ public final class TownshipNetwork {
         }
     }
 
+    /** Server → client: what a hired villager wears, from its Township job; empty once it is let go. */
+    public record WorkerOutfit(UUID villager, String outfit) implements CustomPacketPayload {
+        public static final Type<WorkerOutfit> TYPE = new Type<>(Township.id("worker_outfit"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, WorkerOutfit> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, WorkerOutfit::villager,
+                ByteBufCodecs.STRING_UTF8, WorkerOutfit::outfit,
+                WorkerOutfit::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar r = event.registrar("1");
         r.playToServer(TownAction.TYPE, TownAction.STREAM_CODEC,
@@ -95,6 +109,8 @@ public final class TownshipNetwork {
                 (p, ctx) -> ctx.enqueueWork(() -> io.github.knap43.township.client.ClientHooks.townSnapshot(p)));
         r.playToClient(PlayerLookSync.TYPE, PlayerLookSync.STREAM_CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> io.github.knap43.township.client.ClientHooks.playerLook(p)));
+        r.playToClient(WorkerOutfit.TYPE, WorkerOutfit.STREAM_CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> io.github.knap43.township.client.ClientHooks.workerOutfit(p)));
         r.playToClient(OpenCreator.TYPE, OpenCreator.STREAM_CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> io.github.knap43.township.client.ClientHooks.openCreator(p)));
     }

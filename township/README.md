@@ -12,7 +12,7 @@ NeoForge 1.21.1 mod. Found a town, hire villagers, and run it like a city-builde
 
 **The town map** shows the town from above at the classic isometric angle, without perspective, the way a city-builder does. Your character stays where it stood and time keeps running. **WASD**, the arrow keys or dragging with the right mouse button move the view, the scroll wheel zooms, and **Q** and **E** turn the view a quarter round. The town's border, its work sites and the buildings on order are outlined and labelled. You can mark several sites or place several buildings in a row, which helps with roads, and **Esc** takes you back to the town hall. Only the part of the world your client has loaded can be seen: with a render distance below 9 chunks, the edges of the town may be missing. With an Iris shader pack in use, shaders are turned off while the map is open and back on when it closes: shader packs assume a perspective camera and smear the isometric view into a tunnel. Each switch reloads the pack, which takes a few seconds. Survey rods and construction plans from older versions do nothing now and can be thrown away.
 
-Workers keep working hours from dawn until dusk. At night, in danger or during a raid, they behave as ordinary villagers: they sleep, flee and gossip. Their trades are untouched, and they pause work to trade with you.
+Workers keep working hours from dawn until dusk. At night, in danger or during a raid, they behave as ordinary villagers: they sleep, flee and gossip. A hired villager works for the town rather than at a workstation: its profession, level, experience and trades are put on hold, it can't be traded with, and it won't claim a workstation or take up a new profession. If you dismiss it, it gets its profession and trades back exactly as they were.
 
 ## Jobs
 
@@ -43,7 +43,7 @@ They live in `src/main/resources/township/blueprints/` as plain JSON: a palette 
 
 ## Looks
 
-Villagers are drawn with the player model and a generated skin: body shape, skin tone, hair style and colour, eye colour, facial hair and clothes. Each villager's look and name come from its UUID, so every client sees the same person without any syncing. Their profession decides their working clothes, such as the librarian's red robe, the butcher's white apron or the farmer's tunic.
+Villagers are drawn with the player model and a generated skin: body shape, skin tone, hair style and colour, eye colour, facial hair and clothes. Each villager's look and name come from its UUID, so every client sees the same person without any syncing. Their profession decides their working clothes, such as the librarian's red robe, the butcher's white apron or the farmer's tunic. Hired villagers dress for their Township job instead: builders like masons, woodcutters like fletchers, miners like toolsmiths, farmers like farmers, herders like shepherds and fishers like fishermen. Workers still waiting for a job wear everyday clothes.
 
 The **character creator** opens the first time you join a world. It offers the same choices and shows them live on your character. **Keep my skin** keeps your usual Minecraft skin. You can reopen it any time with `/township appearance`. Everyone on a server sees each other's chosen looks.
 

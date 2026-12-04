@@ -41,6 +41,14 @@ public final class ServerEvents {
         }
     }
 
+    /** Players who come within sight of a hired villager learn which job's clothes it wears. */
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (event.getTarget() instanceof Villager v && event.getEntity() instanceof ServerPlayer player) {
+            io.github.knap43.township.worker.Professions.sendOutfitTo(player, v);
+        }
+    }
+
     @SubscribeEvent
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) PacketDistributor.sendToAllPlayers(TownshipNetwork.syncOf(player));

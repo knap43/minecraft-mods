@@ -26,6 +26,10 @@ public final class WorkerAI {
         if (!villager.hasData(TownshipRegistry.WORKER)) return false;
         WorkerData data = villager.getData(TownshipRegistry.WORKER);
         if (data.hall == null) return false;
+        if (villager.tickCount % 20 == 0) {
+            Professions.hold(villager, data, level);
+            Professions.sendOutfit(villager, data);
+        }
 
         TownHallBlockEntity town = null;
         if (level.isLoaded(data.hall)) {
@@ -117,5 +121,8 @@ public final class WorkerAI {
         }
         release(villager, data, level);
         villager.removeData(TownshipRegistry.WORKER);
+        Professions.restore(villager, data, level);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntity(villager,
+                new io.github.knap43.township.network.TownshipNetwork.WorkerOutfit(villager.getUUID(), ""));
     }
 }

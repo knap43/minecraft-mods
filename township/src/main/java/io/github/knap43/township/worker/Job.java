@@ -8,22 +8,25 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.Supplier;
 
 public enum Job {
-    NONE("Unassigned", null, () -> null, ItemStack.EMPTY),
-    BUILDER("Builder", null, BuilderJob::new, new ItemStack(Items.IRON_SHOVEL)),
-    WOODCUTTER("Woodcutter", SiteType.FOREST, WoodcutterJob::new, new ItemStack(Items.IRON_AXE)),
-    MINER("Miner", SiteType.QUARRY, MinerJob::new, new ItemStack(Items.IRON_PICKAXE)),
-    FARMER("Farmer", SiteType.FARM, FarmerJob::new, new ItemStack(Items.IRON_HOE)),
-    HERDER("Herder", SiteType.PASTURE, HerderJob::new, new ItemStack(Items.SHEARS)),
-    FISHER("Fisher", SiteType.FISHERY, FisherJob::new, new ItemStack(Items.FISHING_ROD));
+    NONE("Unassigned", "none", null, () -> null, ItemStack.EMPTY),
+    BUILDER("Builder", "mason", null, BuilderJob::new, new ItemStack(Items.IRON_SHOVEL)),
+    WOODCUTTER("Woodcutter", "fletcher", SiteType.FOREST, WoodcutterJob::new, new ItemStack(Items.IRON_AXE)),
+    MINER("Miner", "toolsmith", SiteType.QUARRY, MinerJob::new, new ItemStack(Items.IRON_PICKAXE)),
+    FARMER("Farmer", "farmer", SiteType.FARM, FarmerJob::new, new ItemStack(Items.IRON_HOE)),
+    HERDER("Herder", "shepherd", SiteType.PASTURE, HerderJob::new, new ItemStack(Items.SHEARS)),
+    FISHER("Fisher", "fisherman", SiteType.FISHERY, FisherJob::new, new ItemStack(Items.FISHING_ROD));
 
     public final String label;
+    /** The vanilla profession whose working clothes the job wears. */
+    public final String outfit;
     @Nullable
     public final SiteType site;
     private final Supplier<JobBehavior> factory;
     private final ItemStack tool;
 
-    Job(String label, @Nullable SiteType site, Supplier<JobBehavior> factory, ItemStack tool) {
+    Job(String label, String outfit, @Nullable SiteType site, Supplier<JobBehavior> factory, ItemStack tool) {
         this.label = label;
+        this.outfit = outfit;
         this.site = site;
         this.factory = factory;
         this.tool = tool;

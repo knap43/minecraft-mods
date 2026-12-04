@@ -237,6 +237,9 @@ public final class TownActions {
     }
 
     private static String profession(Villager v) {
+        if (v.hasData(TownshipRegistry.WORKER) && v.getData(TownshipRegistry.WORKER).hired()) {
+            return v.getData(TownshipRegistry.WORKER).job.outfit;
+        }
         return BuiltInRegistries.VILLAGER_PROFESSION.getKey(v.getVillagerData().getProfession()).getPath();
     }
 }

@@ -43,8 +43,20 @@ public final class ClientLooks {
         return McaPack.INSTANCE.available();
     }
 
+    /** Hired villagers dress for their Township job, which the server tells us about. */
+    private static final java.util.Map<UUID, String> OUTFITS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void setOutfit(UUID villager, String outfit) {
+        if (outfit.isEmpty()) {
+            OUTFITS.remove(villager);
+        } else {
+            OUTFITS.put(villager, outfit);
+        }
+    }
+
     public static String profession(Villager v) {
-        return BuiltInRegistries.VILLAGER_PROFESSION.getKey(v.getVillagerData().getProfession()).getPath();
+        String outfit = OUTFITS.get(v.getUUID());
+        return outfit != null ? outfit : BuiltInRegistries.VILLAGER_PROFESSION.getKey(v.getVillagerData().getProfession()).getPath();
     }
 
     public static Skin villager(Villager v) {
