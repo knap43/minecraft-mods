@@ -70,16 +70,16 @@ public final class Professions {
 
     /** Tells watching players what the worker wears, whenever that changes. */
     static void sendOutfit(Villager villager, WorkerData data) {
-        String outfit = data.job.outfit;
-        if (outfit.equals(data.sentOutfit)) return;
-        data.sentOutfit = outfit;
-        PacketDistributor.sendToPlayersTrackingEntity(villager, new TownshipNetwork.WorkerOutfit(villager.getUUID(), outfit));
+        String job = data.job.name();
+        if (job.equals(data.sentOutfit)) return;
+        data.sentOutfit = job;
+        PacketDistributor.sendToPlayersTrackingEntity(villager, new TownshipNetwork.WorkerOutfit(villager.getUUID(), job));
     }
 
     /** For a player who has just come within sight of a villager. */
     public static void sendOutfitTo(ServerPlayer player, Villager villager) {
         if (!villager.hasData(io.github.knap43.township.TownshipRegistry.WORKER)) return;
         WorkerData data = villager.getData(io.github.knap43.township.TownshipRegistry.WORKER);
-        if (data.hired()) PacketDistributor.sendToPlayer(player, new TownshipNetwork.WorkerOutfit(villager.getUUID(), data.job.outfit));
+        if (data.hired()) PacketDistributor.sendToPlayer(player, new TownshipNetwork.WorkerOutfit(villager.getUUID(), data.job.name()));
     }
 }

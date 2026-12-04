@@ -85,12 +85,12 @@ public final class TownshipNetwork {
         }
     }
 
-    /** Server → client: what a hired villager wears, from its Township job; empty once it is let go. */
-    public record WorkerOutfit(UUID villager, String outfit) implements CustomPacketPayload {
+    /** Server → client: a hired villager's Township job (its name), or empty once it is let go. */
+    public record WorkerOutfit(UUID villager, String job) implements CustomPacketPayload {
         public static final Type<WorkerOutfit> TYPE = new Type<>(Township.id("worker_outfit"));
         public static final StreamCodec<RegistryFriendlyByteBuf, WorkerOutfit> STREAM_CODEC = StreamCodec.composite(
                 UUIDUtil.STREAM_CODEC, WorkerOutfit::villager,
-                ByteBufCodecs.STRING_UTF8, WorkerOutfit::outfit,
+                ByteBufCodecs.STRING_UTF8, WorkerOutfit::job,
                 WorkerOutfit::new);
 
         @Override

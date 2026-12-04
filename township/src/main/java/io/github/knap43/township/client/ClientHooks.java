@@ -29,7 +29,7 @@ public final class ClientHooks {
     }
 
     public static void workerOutfit(TownshipNetwork.WorkerOutfit outfit) {
-        ClientLooks.setOutfit(outfit.villager(), outfit.outfit());
+        ClientLooks.setJob(outfit.villager(), outfit.job());
     }
 
     public static void openCreator(TownshipNetwork.OpenCreator open) {

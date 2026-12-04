@@ -43,20 +43,26 @@ public final class ClientLooks {
         return McaPack.INSTANCE.available();
     }
 
-    /** Hired villagers dress for their Township job, which the server tells us about. */
-    private static final java.util.Map<UUID, String> OUTFITS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Hired villagers' Township jobs, as the server tells us: they dress for them. */
+    private static final java.util.Map<UUID, io.github.knap43.township.worker.Job> JOBS = new java.util.concurrent.ConcurrentHashMap<>();
 
-    static void setOutfit(UUID villager, String outfit) {
-        if (outfit.isEmpty()) {
-            OUTFITS.remove(villager);
-        } else {
-            OUTFITS.put(villager, outfit);
+    static void setJob(UUID villager, String job) {
+        try {
+            JOBS.put(villager, io.github.knap43.township.worker.Job.valueOf(job));
+        } catch (IllegalArgumentException e) {
+            JOBS.remove(villager);
         }
     }
 
+    /** The Township job of a hired villager, or null if it is not hired. */
+    @org.jetbrains.annotations.Nullable
+    public static io.github.knap43.township.worker.Job job(UUID villager) {
+        return JOBS.get(villager);
+    }
+
     public static String profession(Villager v) {
-        String outfit = OUTFITS.get(v.getUUID());
-        return outfit != null ? outfit : BuiltInRegistries.VILLAGER_PROFESSION.getKey(v.getVillagerData().getProfession()).getPath();
+        var job = JOBS.get(v.getUUID());
+        return job != null ? job.outfit : BuiltInRegistries.VILLAGER_PROFESSION.getKey(v.getVillagerData().getProfession()).getPath();
     }
 
     public static Skin villager(Villager v) {

@@ -4,6 +4,9 @@
   "item.township.construction_plan": "Construction Plan",
   "item.township.retired": "No longer used: mark sites and place buildings on the town hall's map",
 
+  "jade.township.job": "Job: %s",
+  "config.jade.plugin_township.worker_job": "Township Worker Job",
+
   "screen.township.town_hall": "Town Hall",
   "screen.township.tab.workers": "Workers",
   "screen.township.tab.sites": "Work Sites",
