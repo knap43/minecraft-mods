@@ -43,7 +43,7 @@ public final class IHRegistry {
 
     public static final DeferredBlock<StationBlock> STATION = BLOCKS.register("station",
             () -> new StationBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLUE).strength(1.5F)
-                    .sound(SoundType.LANTERN).noOcclusion()));
+                    .sound(SoundType.LANTERN).noOcclusion().lightLevel(s -> 15)));
     public static final DeferredBlock<SwitchStandBlock> SWITCH_STAND = BLOCKS.register("switch_stand",
             () -> new SwitchStandBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.5F)
                     .sound(SoundType.METAL).noOcclusion()));

@@ -66,7 +66,7 @@ A **Switch Stand** placed within 10 blocks of a junction works it: click to thro
 
 | Item | Ingredients |
 |---|---|
-| Railway Track ×8 | 2 iron ingots, 3 wooden slabs, 3 gravel |
+| Railway Track ×8 | 2 iron ingots, 3 wooden slabs |
 | Track Layer | 1 iron ingot, 2 sticks (diagonal) |
 | Wheelset ×2 | 4 iron ingots around a stick |
 | Bogie | 3 iron ingots over 2 wheelsets |
@@ -88,12 +88,9 @@ A **Switch Stand** placed within 10 blocks of a junction works it: click to thro
 
 ## Credits
 
-Models by [Quaternius](https://quaternius.com), released into the public domain (CC0 1.0) and shared on Poly Pizza:
+Switch stand model by [Quaternius](https://quaternius.com), released into the public domain (CC0 1.0) and shared on Poly Pizza: [Lever](https://poly.pizza/m/guR2QhKFLT)
 
-- Station: [Sign](https://poly.pizza/m/Kg1kxfrItG)
-- Switch stand: [Lever](https://poly.pizza/m/guR2QhKFLT)
-
-They were flattened to a single colour palette for the mod. CC0 asks for no credit; it's given anyway.
+It was flattened to a single colour palette for the mod. CC0 asks for no credit; it's given anyway.
 
 ## Build & run (Arch)
 

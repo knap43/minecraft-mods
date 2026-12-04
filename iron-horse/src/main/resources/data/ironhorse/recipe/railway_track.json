@@ -3,8 +3,7 @@
   "category": "misc",
   "pattern": [
     "I I",
-    "SSS",
-    "GGG"
+    "SSS"
   ],
   "key": {
     "I": {
@@ -12,9 +11,6 @@
     },
     "S": {
       "tag": "minecraft:wooden_slabs"
-    },
-    "G": {
-      "item": "minecraft:gravel"
     }
   },
   "result": {
