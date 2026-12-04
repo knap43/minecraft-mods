@@ -1,0 +1,6 @@
+{ "variants": {
+  "facing=north": { "model": "ironhorse:block/assembler" },
+  "facing=east": { "model": "ironhorse:block/assembler", "y": 90 },
+  "facing=south": { "model": "ironhorse:block/assembler", "y": 180 },
+  "facing=west": { "model": "ironhorse:block/assembler", "y": 270 }
+} }

@@ -1,0 +1,4 @@
+{ "type": "minecraft:crafting_shaped", "category": "misc",
+  "pattern": ["IRI", "ICI", "III"],
+  "key": { "I": { "item": "minecraft:iron_ingot" }, "R": { "item": "minecraft:redstone" }, "C": { "item": "minecraft:crafting_table" } },
+  "result": { "id": "ironhorse:assembler", "count": 1 } }

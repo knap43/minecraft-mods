@@ -1,0 +1,4 @@
+{ "type": "minecraft:crafting_shaped", "category": "misc",
+  "pattern": ["III", "W W"],
+  "key": { "I": { "item": "minecraft:iron_ingot" }, "W": { "item": "ironhorse:wheelset" } },
+  "result": { "id": "ironhorse:bogie", "count": 1 } }

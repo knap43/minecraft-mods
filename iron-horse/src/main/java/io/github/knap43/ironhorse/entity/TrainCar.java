@@ -6,9 +6,11 @@ import io.github.knap43.ironhorse.item.TrackToolItem;
 import io.github.knap43.ironhorse.track.TrackData;
 import io.github.knap43.ironhorse.track.TrackGraph;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -18,7 +20,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
-import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
@@ -26,18 +27,20 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.HasCustomInventoryScreen;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -47,16 +50,16 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * One railway car. The first car of a train keeps the {@link Train} and moves every car in it; the others
- * only remember which car leads them. Locomotives also keep a fire, a boiler and a water tank.
+ * One railway car, built by a player out of blocks (see {@link Assembly}). The first car of a train keeps the
+ * {@link Train} and moves every car in it; the others only remember which car leads them. A car with fireboxes
+ * and boilers is a locomotive: it keeps a fire, steam pressure and water.
  */
-public class TrainCar extends Entity implements HasCustomInventoryScreen {
+public class TrainCar extends Entity implements IEntityWithComplexSpawn {
     private static final EntityDataAccessor<Float> YAW = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> PITCH = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Float> DAMAGE = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Integer> HURT = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> PRESSURE = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> WATER = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> TANK = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FUEL = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> FIRE = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> THROTTLE = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.FLOAT);
@@ -64,24 +67,25 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
     private static final EntityDataAccessor<Boolean> FLIPPED = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> AUTO = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<String> STATUS = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.STRING);
+    /** Who sits where: passenger entity id to seat number. */
+    private static final EntityDataAccessor<CompoundTag> SEATS = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.COMPOUND_TAG);
 
-    public static final int LOCO_TANK = 6000;
-    public static final int TENDER_TANK = 32000;
-    /** Burn time a locomotive's fire uses up per tick: one coal lasts about 27 seconds. */
+    /** Burn time a firebox uses up per tick: one coal lasts about 27 seconds. */
     private static final int BURN_RATE = 3;
 
     public static final int ACTION_THROTTLE_UP = 1, ACTION_THROTTLE_DOWN = 2, ACTION_WHISTLE = 3,
-            ACTION_SWITCH_LEFT = 4, ACTION_SWITCH_RIGHT = 5, ACTION_TOGGLE_AUTO = 6, ACTION_STOP = 7;
+            ACTION_SWITCH_LEFT = 4, ACTION_SWITCH_RIGHT = 5, ACTION_TOGGLE_AUTO = 6, ACTION_STOP = 7, ACTION_OPEN_CAB = 8;
 
     /** Trains whose front car is loaded, per dimension, so trains can find each other. */
     private static final Map<Level, Map<UUID, TrainCar>> HEADS = new HashMap<>();
 
-    public final CarKind kind;
+    private CarStructure structure = new CarStructure();
     @Nullable
     private UUID headId;
     @Nullable
     private Train train;
-    public final SimpleContainer inventory;
+    /** The cab: a fuel slot per firebox, then a slot to pour water buckets into. */
+    public SimpleContainer fuel = new SimpleContainer(1);
     private int water;
     private float pressure;
     private int burnLeft, burnMax;
@@ -91,20 +95,20 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
 
     // Client-side smoothing and effects.
     public float prevYaw, curYaw, prevPitch, curPitch;
-    public float prevWheel, wheel;
     private float yawDelta;
     private boolean posed;
     private double lerpX, lerpY, lerpZ;
     private int lerpSteps;
     private double chuffDist, clackDist;
     private int chuffCooldown;
+    /** Block entities made on the client to draw chests, signs and the like on board. */
+    @Nullable
+    public Map<BlockPos, net.minecraft.world.level.block.entity.BlockEntity> clientBlockEntities;
     /** The car's heading, kept apart from the vanilla rotation so the hitbox can follow it. */
     private float bodyYaw;
 
-    public TrainCar(EntityType<? extends TrainCar> type, Level level, CarKind kind) {
+    public TrainCar(EntityType<? extends TrainCar> type, Level level) {
         super(type, level);
-        this.kind = kind;
-        this.inventory = new SimpleContainer(Math.max(1, kind.slots));
         this.noPhysics = true;
         this.blocksBuilding = true;
     }
@@ -115,10 +119,9 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
     protected void defineSynchedData(SynchedEntityData.Builder b) {
         b.define(YAW, 0F);
         b.define(PITCH, 0F);
-        b.define(DAMAGE, 0F);
-        b.define(HURT, 0);
         b.define(PRESSURE, 0F);
         b.define(WATER, 0);
+        b.define(TANK, 0);
         b.define(FUEL, 0);
         b.define(FIRE, 0F);
         b.define(THROTTLE, 0F);
@@ -126,21 +129,54 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
         b.define(FLIPPED, false);
         b.define(AUTO, false);
         b.define(STATUS, "");
+        b.define(SEATS, new CompoundTag());
+    }
+
+    public CarStructure structure() {
+        return structure;
+    }
+
+    public void setStructure(CarStructure s) {
+        structure = s;
+        SimpleContainer old = fuel;
+        fuel = new SimpleContainer(s.fuelSlots() + 1);
+        for (int i = 0; i < Math.min(old.getContainerSize(), fuel.getContainerSize()); i++) fuel.setItem(i, old.getItem(i));
+        entityData.set(TANK, s.waterCapacity());
+        clientBlockEntities = null;
+        setBoundingBox(makeBoundingBox());
+    }
+
+    @Override
+    public void writeSpawnData(RegistryFriendlyByteBuf buf) {
+        structure.write(buf);
+        buf.writeFloat(bodyYaw);
+    }
+
+    @Override
+    public void readSpawnData(RegistryFriendlyByteBuf buf) {
+        setStructure(CarStructure.read(buf));
+        bodyYaw = buf.readFloat();
+    }
+
+    /** The space a car of this shape takes up, standing at {@code pos} heading {@code yaw}. */
+    public static AABB boxFor(Vec3 pos, float yaw, CarStructure s) {
+        double r = Math.toRadians(yaw);
+        double fx = Math.abs(Math.sin(r)), fz = Math.abs(Math.cos(r));
+        double hl = s.isEmpty() ? 0.5 : s.halfLength(), hw = s.isEmpty() ? 0.5 : s.halfWidth();
+        double ex = hl * fx + hw * fz, ez = hl * fz + hw * fx;
+        double bottom = -Train.RAIL_TOP, top = s.isEmpty() ? 1 : s.top();
+        return new AABB(pos.x - ex, pos.y + bottom, pos.z - ez, pos.x + ex, pos.y + top, pos.z + ez);
     }
 
     @Override
     protected AABB makeBoundingBox() {
-        if (kind == null) return super.makeBoundingBox();
-        double r = Math.toRadians(bodyYaw);
-        double fx = Math.abs(Math.sin(r)), fz = Math.abs(Math.cos(r));
-        double hl = kind.length / 2, hw = kind.width / 2;
-        double ex = hl * fx + hw * fz, ez = hl * fz + hw * fx;
-        return new AABB(getX() - ex, getY() - 0.6, getZ() - ez, getX() + ex, getY() + kind.height - 0.6, getZ() + ez);
+        if (structure == null) return super.makeBoundingBox();
+        return boxFor(position(), bodyYaw, structure);
     }
 
     @Override
     public AABB getBoundingBoxForCulling() {
-        return getBoundingBox().inflate(1.5);
+        return getBoundingBox().inflate(2);
     }
 
     @Override
@@ -165,12 +201,20 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
 
     @Override
     public boolean shouldRiderSit() {
-        return kind != CarKind.LOCOMOTIVE;
+        return true;
     }
 
     @Override
     public ItemStack getPickResult() {
-        return new ItemStack(IHRegistry.carItem(kind));
+        return new ItemStack(IHRegistry.ASSEMBLER_ITEM.get());
+    }
+
+    public float bodyYaw() {
+        return bodyYaw;
+    }
+
+    public float bodyPitch() {
+        return entityData.get(PITCH);
     }
 
     public boolean isFlipped() {
@@ -186,7 +230,7 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
     }
 
     public int tankSize() {
-        return kind == CarKind.TENDER ? TENDER_TANK : LOCO_TANK;
+        return entityData.get(TANK);
     }
 
     public int fuelCount() {
@@ -197,7 +241,7 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
         return entityData.get(FIRE);
     }
 
-    /** The driver's lever as this locomotive faces, from -1 (full reverse) to 1. */
+    /** The driver's lever as this car faces, from -1 (full reverse) to 1. */
     public float throttle() {
         return entityData.get(THROTTLE);
     }
@@ -214,18 +258,11 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
         return entityData.get(STATUS);
     }
 
-    public float hurtTime() {
-        return entityData.get(HURT);
-    }
-
-    public float damage() {
-        return entityData.get(DAMAGE);
-    }
-
     // ---------------------------------------------------------------- saving
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
+        setStructure(CarStructure.load(tag.getCompound("structure"), level().holderLookup(Registries.BLOCK), registryAccess()));
         if (tag.hasUUID("head")) headId = tag.getUUID("head");
         if (tag.contains("train", Tag.TAG_COMPOUND)) train = Train.load(tag.getCompound("train"));
         water = tag.getInt("water");
@@ -236,11 +273,12 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
         entityData.set(YAW, bodyYaw);
         entityData.set(PITCH, tag.getFloat("bodyPitch"));
         entityData.set(FLIPPED, tag.getBoolean("flipped"));
-        inventory.fromTag(tag.getList("items", Tag.TAG_COMPOUND), registryAccess());
+        fuel.fromTag(tag.getList("fuel", Tag.TAG_COMPOUND), registryAccess());
     }
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
+        tag.put("structure", structure.save(registryAccess()));
         if (headId != null) tag.putUUID("head", headId);
         if (train != null) tag.put("train", train.save());
         tag.putInt("water", water);
@@ -250,7 +288,7 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
         tag.putFloat("bodyYaw", bodyYaw);
         tag.putFloat("bodyPitch", entityData.get(PITCH));
         tag.putBoolean("flipped", isFlipped());
-        tag.put("items", inventory.createTag(registryAccess()));
+        tag.put("fuel", fuel.createTag(registryAccess()));
     }
 
     // ---------------------------------------------------------------- train membership
@@ -349,6 +387,14 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
         for (Train p : parts) install(sl, p);
     }
 
+    /** Takes this car out of whatever train it is in. */
+    void leaveTrain(ServerLevel sl) {
+        TrainCar h = head();
+        if (h != null && h.train != null) h.removeFromTrain(sl, getUUID());
+        train = null;
+        headId = null;
+    }
+
     /** Uncouples the train in front of car {@code index}. */
     private void splitAt(ServerLevel sl, int index) {
         Train t = train;
@@ -403,6 +449,28 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
         return toWorld(local, bodyYaw, entityData.get(PITCH));
     }
 
+    /** A direction in the world, in car space. */
+    private Vec3 toLocalDir(Vec3 w) {
+        double yr = Math.toRadians(bodyYaw), pr = Math.toRadians(entityData.get(PITCH));
+        double cy = Math.cos(yr), sy = Math.sin(yr), cp = Math.cos(pr), sp = Math.sin(pr);
+        double lx = w.x * cy + w.z * sy;
+        double lz1 = -w.x * sy + w.z * cy;
+        return new Vec3(lx, w.y * cp - lz1 * sp, w.y * sp + lz1 * cp);
+    }
+
+    /** The block of this car a player is looking at, as a grid position, or null. */
+    @Nullable
+    public BlockPos pick(Player player) {
+        Vec3 from = toLocalDir(player.getEyePosition().subtract(position()));
+        Vec3 dir = toLocalDir(player.getViewVector(1));
+        double reach = player.blockInteractionRange() + 1;
+        for (double t = 0; t <= reach; t += 0.05) {
+            BlockPos cell = structure.cellAt(from.add(dir.scale(t)));
+            if (structure.blocks.containsKey(cell)) return cell;
+        }
+        return null;
+    }
+
     // ---------------------------------------------------------------- ticking
 
     @Override
@@ -413,13 +481,9 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
             return;
         }
         ServerLevel sl = (ServerLevel) level();
-        int hurt = entityData.get(HURT);
-        if (hurt > 0) entityData.set(HURT, hurt - 1);
-        float dmg = entityData.get(DAMAGE);
-        if (dmg > 0) entityData.set(DAMAGE, Math.max(0, dmg - 0.25F));
         if (whistleCooldown > 0) whistleCooldown--;
-        if (kind == CarKind.LOCOMOTIVE || kind == CarKind.TENDER) waterTick(sl);
-        if (kind == CarKind.LOCOMOTIVE) steamTick();
+        if (structure.waterCapacity() > 0) waterTick(sl);
+        if (structure.isLocomotive()) steamTick();
         if (train != null) {
             register();
             headTick(sl);
@@ -437,20 +501,31 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
         }
         TrackGraph g = TrackData.get(sl).graph();
         TrackGraph.SegmentHit hit = g.segmentNear(position().subtract(0, Train.RAIL_TOP, 0), 2);
-        if (hit == null) return;
+        if (hit == null || structure.isEmpty()) return;
         Vec3 fwd = Vec3.directionFromRotation(0, bodyYaw);
         boolean dirFwd = fwd.dot(hit.segment().curve.tangentAt(hit.s())) >= 0;
         Train t = new Train();
         t.cars.add(getUUID());
-        t.kinds.add(kind);
+        t.specs.add(structure.spec());
         t.flipped.add(false);
         t.lastPos.add(position());
         t.path.add(new TrackGraph.DirSeg(hit.segment().id, dirFwd));
         double along = dirFwd ? hit.s() : hit.segment().length() - hit.s();
-        t.front = along + kind.length / 2;
+        t.front = along + (structure.maxZ + 0.5 - structure.zMid);
         t.fit(g);
         if (!t.fits(g)) return;
         install(sl, t);
+    }
+
+    /** Whether an entity sits in one of this car's driving places. */
+    public boolean isDriver(Entity e) {
+        return hasPassenger(e) && structure.isDriverSeat(seatOf(e));
+    }
+
+    @Nullable
+    private Player driver() {
+        for (Entity e : getPassengers()) if (e instanceof Player p && isDriver(p)) return p;
+        return null;
     }
 
     private void headTick(ServerLevel sl) {
@@ -468,7 +543,7 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
                 for (int i = 0; i < present.size(); i++) {
                     if (present.get(i) == null) continue;
                     rebuilt.cars.add(t.cars.get(i));
-                    rebuilt.kinds.add(t.kinds.get(i));
+                    rebuilt.specs.add(t.specs.get(i));
                     rebuilt.flipped.add(t.flipped.get(i));
                     rebuilt.lastPos.add(t.lastPos.get(i));
                 }
@@ -491,20 +566,20 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
         Player driver = null;
         TrainCar driven = null;
         for (TrainCar c : cars) {
-            if (c.kind != CarKind.LOCOMOTIVE) continue;
-            locos.add(c);
-            if (driver == null && c.getFirstPassenger() instanceof Player p) {
+            if (c.structure.isLocomotive()) locos.add(c);
+            Player p = c.driver();
+            if (driver == null && p != null) {
                 driver = p;
                 driven = c;
             }
         }
         boolean active = driver != null || t.auto || Math.abs(t.speed) > 1e-3 || t.throttle != 0;
         if (active) for (TrainCar l : locos) l.activeTimer = 600;
-        if (tickCount % 20 == 0) feedFromTenders(cars, locos);
+        if (tickCount % 20 == 0) feed(cars, locos);
 
-        // How hard the engines can pull.
+        // How hard the engines can pull: each boiler a firebox keeps going adds a share.
         double eff = 0;
-        for (TrainCar l : locos) eff += l.pressure < 0.1F ? 0 : Math.min(1, l.pressure / 0.5);
+        for (TrainCar l : locos) eff += (l.pressure < 0.1F ? 0 : Math.min(1, l.pressure / 0.5)) * l.structure.engines();
         double powerAcc = Train.POWER * eff / t.mass();
 
         double target;
@@ -578,12 +653,21 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
                 status = "switch|" + (int) Math.max(0, a.switchDist() - t.length() / 2) + "|" + which;
             }
         }
+        TrainCar firstLoco = locos.isEmpty() ? null : locos.get(0);
         for (TrainCar c : cars) {
             c.entityData.set(SPEED, (float) (t.speed * (c.isFlipped() ? -1 : 1)));
             c.entityData.set(AUTO, t.auto);
-            if (c.kind == CarKind.LOCOMOTIVE) {
+            if (c.structure.regulators > 0) {
                 c.entityData.set(THROTTLE, (float) (t.throttle * (c.isFlipped() ? -1 : 1)));
                 if (tickCount % 5 == 0 || autoStatus != null) c.entityData.set(STATUS, status);
+                // A cab away from the engine shows the engine's gauges.
+                if (!c.structure.isLocomotive() && firstLoco != null) {
+                    c.entityData.set(PRESSURE, firstLoco.pressure());
+                    c.entityData.set(WATER, firstLoco.water());
+                    c.entityData.set(TANK, firstLoco.tankSize());
+                    c.entityData.set(FIRE, firstLoco.fire());
+                    c.entityData.set(FUEL, firstLoco.fuelCount());
+                }
             }
         }
     }
@@ -668,12 +752,13 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
     /** Knocks aside anything standing in the way of this car. */
     private void strike(ServerLevel sl, Vec3 fwd, double speed) {
         Vec3 right = new Vec3(-fwd.z, 0, fwd.x);
+        double hl = structure.halfLength(), hw = structure.halfWidth();
         for (Entity e : sl.getEntities(this, getBoundingBox(), x -> x instanceof LivingEntity && x.isAlive())) {
             if (e.getVehicle() instanceof TrainCar || e.isSpectator()) continue;
             if (e instanceof Player p && p.isCreative()) continue;
             Vec3 d = e.position().subtract(position());
             double along = d.dot(fwd), across = d.dot(right);
-            if (Math.abs(along) > kind.length / 2 || Math.abs(across) > kind.width / 2 + e.getBbWidth() / 2) continue;
+            if (Math.abs(along) > hl || Math.abs(across) > hw + e.getBbWidth() / 2) continue;
             if (e.hurt(sl.damageSources().source(IronHorse.TRAIN_DAMAGE), (float) (speed * 24))) {
                 Vec3 push = right.scale(Math.signum(across == 0 ? 1 : across) * (0.6 + speed)).add(0, 0.45, 0);
                 e.setDeltaMovement(push);
@@ -692,105 +777,123 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
 
     // ---------------------------------------------------------------- boiler
 
+    private int bucketSlot() {
+        return fuel.getContainerSize() - 1;
+    }
+
     private void steamTick() {
         if (activeTimer > 0) activeTimer--;
+        int engines = structure.engines();
         if (burnLeft <= 0 && activeTimer > 0 && water > 0 && pressure < 0.97F) {
-            ItemStack fuel = inventory.getItem(0);
-            if (!fuel.isEmpty() && fuel.is(IronHorse.FUEL)) {
-                int burn = fuel.getBurnTime(RecipeType.SMELTING);
-                if (burn > 0) {
-                    burnLeft = burnMax = burn;
-                    ItemStack rest = fuel.getCraftingRemainingItem();
-                    fuel.shrink(1);
-                    if (fuel.isEmpty() && !rest.isEmpty()) inventory.setItem(0, rest);
-                    inventory.setChanged();
-                }
+            for (int i = 0; i < bucketSlot(); i++) {
+                ItemStack f = fuel.getItem(i);
+                if (f.isEmpty() || !f.is(IronHorse.FUEL)) continue;
+                int burn = f.getBurnTime(RecipeType.SMELTING);
+                if (burn <= 0) continue;
+                burnLeft = burnMax = burn;
+                ItemStack rest = f.getCraftingRemainingItem();
+                f.shrink(1);
+                if (f.isEmpty() && !rest.isEmpty()) fuel.setItem(i, rest);
+                fuel.setChanged();
+                break;
             }
         }
         if (burnLeft > 0) {
-            burnLeft = Math.max(0, burnLeft - BURN_RATE);
+            burnLeft = Math.max(0, burnLeft - BURN_RATE * engines);
             if (water > 0) {
                 pressure = Math.min(1, pressure + 0.004F);
-                if (tickCount % 2 == 0) water--;
+                if (tickCount % 2 == 0) water = Math.max(0, water - engines);
             }
         }
         pressure = Math.max(0, pressure - 0.0004F);
         entityData.set(PRESSURE, pressure);
         entityData.set(FIRE, burnMax <= 0 ? 0 : (float) burnLeft / burnMax);
-        entityData.set(FUEL, inventory.getItem(0).is(IronHorse.FUEL) ? inventory.getItem(0).getCount() : 0);
+        int coal = 0;
+        for (int i = 0; i < bucketSlot(); i++) if (fuel.getItem(i).is(IronHorse.FUEL)) coal += fuel.getItem(i).getCount();
+        entityData.set(FUEL, coal);
     }
 
     private void waterTick(ServerLevel sl) {
-        int bucketSlot = kind == CarKind.TENDER ? 9 : 1;
-        ItemStack b = inventory.getItem(bucketSlot);
-        if (b.is(Items.WATER_BUCKET) && water + 1000 <= tankSize()) {
-            water += 1000;
-            inventory.setItem(bucketSlot, new ItemStack(Items.BUCKET));
+        int cap = structure.waterCapacity();
+        if (structure.fireboxes > 0) {
+            ItemStack b = fuel.getItem(bucketSlot());
+            if (b.is(Items.WATER_BUCKET) && water + 1000 <= cap) {
+                water += 1000;
+                fuel.setItem(bucketSlot(), new ItemStack(Items.BUCKET));
+            }
         }
         if (tickCount % 5 == 0 && sl.isRainingAt(BlockPos.containing(getX(), getBoundingBox().maxY + 0.5, getZ())))
-            water = Math.min(tankSize(), water + 10);
-        // Standing still beside water fills the tank: put a water source by the track at your station.
-        if (tickCount % 10 == 0 && water < tankSize() && Math.abs(entityData.get(SPEED)) < 0.01 && nearWater(sl))
-            water = Math.min(tankSize(), water + 500);
-        if (kind == CarKind.TENDER) {
-            int coal = 0;
-            for (int i = 0; i < 9; i++) if (inventory.getItem(i).is(IronHorse.FUEL)) coal += inventory.getItem(i).getCount();
-            entityData.set(FUEL, coal);
-        }
+            water = Math.min(cap, water + 10 * (structure.boilers + structure.tanks));
+        // Standing still beside water fills the tanks: put a water source by the track at your station.
+        if (tickCount % 10 == 0 && water < cap && Math.abs(entityData.get(SPEED)) < 0.01 && nearWater(sl))
+            water = Math.min(cap, water + 500 * (structure.boilers + structure.tanks));
         entityData.set(WATER, water);
+        entityData.set(TANK, cap);
     }
 
     private boolean nearWater(ServerLevel sl) {
-        BlockPos c = BlockPos.containing(position());
-        for (BlockPos p : BlockPos.betweenClosed(c.offset(-3, -2, -3), c.offset(3, 1, 3))) {
+        AABB box = getBoundingBox().inflate(3, 1, 3);
+        for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY - 1, box.minZ), BlockPos.containing(box.maxX, box.minY + 1, box.maxZ))) {
             if (sl.getFluidState(p).isSourceOfType(Fluids.WATER)) return true;
             if (sl.getBlockState(p).is(net.minecraft.world.level.block.Blocks.WATER_CAULDRON)) return true;
         }
         return false;
     }
 
-    /** Tenders top up the locomotives' fireboxes and tanks. */
-    private static void feedFromTenders(List<TrainCar> cars, List<TrainCar> locos) {
+    /** Chests anywhere on the train keep the fireboxes stoked; tanks on other cars top up the boilers. */
+    private static void feed(List<TrainCar> cars, List<TrainCar> locos) {
         for (TrainCar l : locos) {
-            for (TrainCar t : cars) {
-                if (t.kind != CarKind.TENDER) continue;
-                ItemStack slot = l.inventory.getItem(0);
-                for (int i = 0; i < 9 && slot.getCount() < 16; i++) {
-                    ItemStack s = t.inventory.getItem(i);
-                    if (s.isEmpty() || !s.is(IronHorse.FUEL)) continue;
-                    if (slot.isEmpty()) {
-                        l.inventory.setItem(0, s.split(Math.min(16, s.getCount())));
-                        slot = l.inventory.getItem(0);
-                    } else if (ItemStack.isSameItemSameComponents(slot, s)) {
-                        int move = Math.min(16 - slot.getCount(), s.getCount());
-                        slot.grow(move);
-                        s.shrink(move);
+            for (int slot = 0; slot < l.bucketSlot(); slot++) {
+                ItemStack have = l.fuel.getItem(slot);
+                for (TrainCar c : cars) {
+                    for (SimpleContainer box : c.structure.containers.values()) {
+                        for (int i = 0; i < box.getContainerSize() && have.getCount() < 16; i++) {
+                            ItemStack s = box.getItem(i);
+                            if (s.isEmpty() || !s.is(IronHorse.FUEL)) continue;
+                            if (have.isEmpty()) {
+                                l.fuel.setItem(slot, s.split(Math.min(16, s.getCount())));
+                                have = l.fuel.getItem(slot);
+                            } else if (ItemStack.isSameItemSameComponents(have, s)) {
+                                int move = Math.min(16 - have.getCount(), s.getCount());
+                                have.grow(move);
+                                s.shrink(move);
+                            }
+                            box.setChanged();
+                        }
                     }
-                    t.inventory.setChanged();
                 }
-                int room = LOCO_TANK - l.water;
-                if (room >= 500 && t.water > 0) {
-                    int move = Math.min(room, Math.min(t.water, 2000));
-                    l.water += move;
-                    t.water -= move;
-                }
+            }
+            int room = l.structure.waterCapacity() - l.water;
+            for (TrainCar c : cars) {
+                if (c == l || c.structure.isLocomotive() || room < 500 || c.water <= 0) continue;
+                int move = Math.min(room, Math.min(c.water, 2000));
+                l.water += move;
+                c.water -= move;
+                room -= move;
             }
         }
     }
 
-    public void addWater(int amount) {
-        water = Math.min(tankSize(), water + amount);
+    public boolean addWater(int amount) {
+        int cap = structure.waterCapacity();
+        if (water + amount > cap) return false;
+        water += amount;
         entityData.set(WATER, water);
+        return true;
     }
 
     // ---------------------------------------------------------------- driving
 
     /** A key the driver pressed, or a button on the cab screen. */
     public void driverAction(ServerPlayer player, int action) {
-        if (kind != CarKind.LOCOMOTIVE) return;
-        boolean isDriver = getFirstPassenger() == player;
+        if (structure.regulators == 0) return;
+        boolean isDriver = isDriver(player);
         if (action != ACTION_TOGGLE_AUTO && !isDriver) return;
-        if (action == ACTION_TOGGLE_AUTO && player.distanceToSqr(this) > 20 * 20) return;
+        if (action == ACTION_OPEN_CAB) {
+            openMenu(player);
+            return;
+        }
+        if (action == ACTION_TOGGLE_AUTO && player.distanceToSqr(this) > 24 * 24) return;
         TrainCar h = head();
         if (h == null || h.train == null) return;
         Train t = h.train;
@@ -834,7 +937,7 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
                 t.auto = !t.auto;
                 t.dwell = 0;
                 t.reverseAfterDwell = false;
-                // Start off the way the locomotive is set to go, or the way it faces.
+                // Start off the way the train is set to go, or the way this cab faces.
                 t.autoDir = t.throttle != 0 ? (int) Math.signum(t.throttle) : (int) face;
                 t.throttle = 0;
                 t.lastStation = null;
@@ -870,78 +973,148 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
             }
             return InteractionResult.CONSUME;
         }
-        if (kind == CarKind.LOCOMOTIVE || kind == CarKind.TENDER) {
-            if (held.is(Items.WATER_BUCKET)) {
-                if (water + 1000 <= tankSize()) {
-                    addWater(1000);
-                    if (!player.getAbilities().instabuild) player.setItemInHand(hand, new ItemStack(Items.BUCKET));
-                    sl.playSound(null, getX(), getY() + 2, getZ(), SoundEvents.BUCKET_EMPTY, SoundSource.NEUTRAL, 1F, 1F);
-                } else {
-                    player.displayClientMessage(Component.translatable("message.ironhorse.tank_full"), true);
-                }
-                return InteractionResult.CONSUME;
-            }
-            if (held.is(IronHorse.FUEL)) {
-                int slots = kind == CarKind.TENDER ? 9 : 1;
-                for (int i = 0; i < slots && !held.isEmpty(); i++) {
-                    ItemStack s = inventory.getItem(i);
-                    if (s.isEmpty()) {
-                        inventory.setItem(i, held.split(held.getCount()));
-                    } else if (ItemStack.isSameItemSameComponents(s, held)) {
-                        int move = Math.min(s.getMaxStackSize() - s.getCount(), held.getCount());
-                        s.grow(move);
-                        held.shrink(move);
-                    }
-                }
-                inventory.setChanged();
-                sl.playSound(null, getX(), getY() + 1, getZ(), SoundEvents.STONE_PLACE, SoundSource.NEUTRAL, 1F, 0.7F);
-                return InteractionResult.CONSUME;
-            }
-        }
-        switch (kind) {
-            case LOCOMOTIVE -> {
-                if (player.isSecondaryUseActive() || getPassengers().size() >= kind.seats) openMenu(sp);
-                else player.startRiding(this);
-            }
-            case PASSENGER -> {
-                if (getPassengers().size() < kind.seats) player.startRiding(this);
-                else player.displayClientMessage(Component.translatable("message.ironhorse.full"), true);
-            }
-            default -> openMenu(sp);
-        }
-        return InteractionResult.CONSUME;
-    }
+        BlockPos cell = pick(player);
+        if (cell == null) return InteractionResult.PASS;
+        BlockState st = structure.blocks.get(cell);
+        Vec3 at = toWorld(structure.centre(cell));
 
-    @Override
-    public void openCustomInventoryScreen(Player player) {
-        if (player instanceof ServerPlayer sp) openMenu(sp);
+        if (held.is(Items.WATER_BUCKET) && structure.waterCapacity() > 0) {
+            if (addWater(1000)) {
+                if (!player.getAbilities().instabuild) player.setItemInHand(hand, new ItemStack(Items.BUCKET));
+                sl.playSound(null, at.x, at.y, at.z, SoundEvents.BUCKET_EMPTY, SoundSource.NEUTRAL, 1F, 1F);
+            } else {
+                player.displayClientMessage(Component.translatable("message.ironhorse.tank_full"), true);
+            }
+            return InteractionResult.CONSUME;
+        }
+        if (held.is(IronHorse.FUEL) && structure.fireboxes > 0 && st.is(IHRegistry.FIREBOX.get())) {
+            for (int i = 0; i < bucketSlot() && !held.isEmpty(); i++) {
+                ItemStack s = fuel.getItem(i);
+                if (s.isEmpty()) {
+                    fuel.setItem(i, held.split(held.getCount()));
+                } else if (ItemStack.isSameItemSameComponents(s, held)) {
+                    int move = Math.min(s.getMaxStackSize() - s.getCount(), held.getCount());
+                    s.grow(move);
+                    held.shrink(move);
+                }
+            }
+            fuel.setChanged();
+            sl.playSound(null, at.x, at.y, at.z, SoundEvents.STONE_PLACE, SoundSource.NEUTRAL, 1F, 0.7F);
+            return InteractionResult.CONSUME;
+        }
+
+        if (st.is(IHRegistry.ASSEMBLER.get())) {
+            if (h != null && h.train != null && (Math.abs(h.train.speed) > 1e-3 || h.train.auto)) {
+                player.displayClientMessage(Component.translatable("message.ironhorse.stop_first"), true);
+                return InteractionResult.CONSUME;
+            }
+            Assembly.Result r = Assembly.disassemble(sl, this);
+            if (r.error() != null) player.displayClientMessage(r.error().copy().withStyle(net.minecraft.ChatFormatting.RED), true);
+            return InteractionResult.CONSUME;
+        }
+        if (st.is(IHRegistry.FIREBOX.get()) || (st.is(IHRegistry.REGULATOR.get()) && player.isSecondaryUseActive())) {
+            if (structure.fireboxes > 0 || structure.regulators > 0) openMenu(sp);
+            return InteractionResult.CONSUME;
+        }
+        if (CarStructure.isSeat(st)) {
+            int seat = structure.seats.indexOf(cell);
+            if (seatTaken(seat)) {
+                player.displayClientMessage(Component.translatable("message.ironhorse.seat_taken"), true);
+            } else if (player.getVehicle() != this) {
+                if (player.startRiding(this)) setSeat(player, seat);
+            } else {
+                setSeat(player, seat);
+            }
+            return InteractionResult.CONSUME;
+        }
+        SimpleContainer box = structure.containers.get(cell);
+        if (box != null && box.getContainerSize() % 9 == 0 && box.getContainerSize() <= 54) {
+            int rows = box.getContainerSize() / 9;
+            MenuType<ChestMenu> type = switch (rows) {
+                case 1 -> MenuType.GENERIC_9x1;
+                case 2 -> MenuType.GENERIC_9x2;
+                case 3 -> MenuType.GENERIC_9x3;
+                case 4 -> MenuType.GENERIC_9x4;
+                case 5 -> MenuType.GENERIC_9x5;
+                default -> MenuType.GENERIC_9x6;
+            };
+            sp.openMenu(new SimpleMenuProvider((id, inv, p) -> new ChestMenu(type, id, inv, box, rows) {
+                @Override
+                public boolean stillValid(Player pl) {
+                    return isAlive() && pl.distanceToSqr(TrainCar.this) < 32 * 32;
+                }
+            }, st.getBlock().getName()));
+            sl.playSound(null, at.x, at.y, at.z, SoundEvents.CHEST_OPEN, SoundSource.NEUTRAL, 0.5F, 1F);
+            return InteractionResult.CONSUME;
+        }
+        return InteractionResult.PASS;
     }
 
     private void openMenu(ServerPlayer sp) {
-        if (kind == CarKind.FREIGHT) {
-            sp.openMenu(new SimpleMenuProvider((id, inv, p) -> ChestMenu.threeRows(id, inv, inventory), getDisplayName()));
-        } else if (kind == CarKind.LOCOMOTIVE || kind == CarKind.TENDER) {
-            sp.openMenu(new SimpleMenuProvider((id, inv, p) -> new CarMenu(id, inv, this), getDisplayName()),
-                    buf -> buf.writeVarInt(getId()));
+        sp.openMenu(new SimpleMenuProvider((id, inv, p) -> new CarMenu(id, inv, this), Component.translatable("gui.ironhorse.cab")),
+                buf -> {
+                    buf.writeVarInt(getId());
+                    buf.writeVarInt(fuel.getContainerSize());
+                });
+    }
+
+    // ---------------------------------------------------------------- seats
+
+    public int seatOf(Entity e) {
+        CompoundTag seats = entityData.get(SEATS);
+        String key = Integer.toString(e.getId());
+        return seats.contains(key) ? seats.getInt(key) : -1;
+    }
+
+    private boolean seatTaken(int seat) {
+        for (Entity e : getPassengers()) if (seatOf(e) == seat) return true;
+        return false;
+    }
+
+    private void setSeat(Entity e, int seat) {
+        CompoundTag seats = new CompoundTag();
+        for (Entity p : getPassengers()) {
+            if (p == e) continue;
+            int s = seatOf(p);
+            if (s >= 0) seats.putInt(Integer.toString(p.getId()), s);
         }
+        if (seat >= 0) seats.putInt(Integer.toString(e.getId()), seat);
+        entityData.set(SEATS, seats);
     }
 
     @Override
     protected boolean canAddPassenger(Entity passenger) {
-        return getPassengers().size() < kind.seats;
+        return getPassengers().size() < structure.seats.size();
+    }
+
+    @Override
+    protected void addPassenger(Entity passenger) {
+        super.addPassenger(passenger);
+        // Someone getting back on after loading the world takes the first free seat.
+        if (!level().isClientSide && seatOf(passenger) < 0) {
+            for (int i = 0; i < structure.seats.size(); i++) {
+                if (!seatTaken(i)) {
+                    setSeat(passenger, i);
+                    break;
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void removePassenger(Entity passenger) {
+        super.removePassenger(passenger);
+        if (!level().isClientSide) setSeat(passenger, -1);
     }
 
     @Override
     protected void positionRider(Entity passenger, MoveFunction move) {
         if (!hasPassenger(passenger)) return;
-        int i = getPassengers().indexOf(passenger);
-        Vec3 w = toWorld(kind.seat(i), bodyYaw, entityData.get(PITCH));
-        if (kind == CarKind.LOCOMOTIVE) {
-            move.accept(passenger, w.x, w.y, w.z);
-        } else {
-            Vec3 att = passenger.getVehicleAttachmentPoint(this);
-            move.accept(passenger, w.x - att.x, w.y + 0.55 - att.y, w.z - att.z);
-        }
+        int seat = seatOf(passenger);
+        Vec3 local = seat >= 0 && seat < structure.seats.size() ? structure.centre(structure.seats.get(seat)) : new Vec3(0, structure.top(), 0);
+        Vec3 w = toWorld(local, bodyYaw, entityData.get(PITCH));
+        Vec3 att = passenger.getVehicleAttachmentPoint(this);
+        move.accept(passenger, w.x - att.x, w.y - att.y, w.z - att.z);
         if (yawDelta != 0) {
             passenger.setYRot(passenger.getYRot() + yawDelta);
             passenger.setYHeadRot(passenger.getYHeadRot() + yawDelta);
@@ -954,8 +1127,8 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
         Vec3 right = new Vec3(-fwd.z, 0, fwd.x);
         Vec3 seat = passenger.position();
         for (int side : new int[]{1, -1}) {
-            for (double up = 0; up <= 1.5; up += 0.5) {
-                Vec3 at = seat.add(right.scale(side * (kind.width / 2 + 1.2))).add(0, up - 1.2, 0);
+            for (double up = -1.5; up <= 1.5; up += 0.5) {
+                Vec3 at = seat.add(right.scale(side * (structure.halfWidth() + 0.8 - Math.abs(right.dot(seat.subtract(position())))))).add(0, up, 0);
                 AABB box = passenger.getDimensions(passenger.getPose()).makeBoundingBox(at);
                 if (level().noCollision(passenger, box) && !level().getBlockState(BlockPos.containing(at).below()).isAir())
                     return at;
@@ -966,34 +1139,10 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
 
     // ---------------------------------------------------------------- breaking
 
+    /** A built car can't be broken: take it apart at its assembler. */
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (level().isClientSide || isRemoved()) return !isRemoved();
-        if (isInvulnerableTo(source)) return false;
-        boolean player = source.getEntity() instanceof Player;
-        boolean explosion = source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION);
-        if (!player && !explosion) return false;
-        if (source.getEntity() instanceof Player p && p.getAbilities().instabuild) {
-            destroy(false);
-            return true;
-        }
-        entityData.set(HURT, 10);
-        float dmg = entityData.get(DAMAGE) + amount * 10;
-        entityData.set(DAMAGE, dmg);
-        if (dmg > 60 || explosion) destroy(true);
-        return true;
-    }
-
-    private void destroy(boolean drop) {
-        ServerLevel sl = (ServerLevel) level();
-        if (drop) {
-            spawnAtLocation(new ItemStack(IHRegistry.carItem(kind)), 1);
-            Containers.dropContents(sl, BlockPos.containing(position()), inventory);
-        }
-        ejectPassengers();
-        TrainCar h = head();
-        if (h != null && h.train != null) h.removeFromTrain(sl, getUUID());
-        discard();
+        return false;
     }
 
     // ---------------------------------------------------------------- client
@@ -1028,43 +1177,43 @@ public class TrainCar extends Entity implements HasCustomInventoryScreen {
         }
         Vec3 fwd = Vec3.directionFromRotation(0, curYaw);
         double moved = (getX() - xo) * fwd.x + (getY() - yo) * fwd.y + (getZ() - zo) * fwd.z;
-        prevWheel = wheel;
-        wheel += (float) (moved / (kind == CarKind.LOCOMOTIVE ? 0.8 : 0.5));
         clackDist += Math.abs(moved);
         if (clackDist > 9 && Math.abs(moved) > 0.05) {
             clackDist = 0;
             level().playLocalSound(getX(), getY(), getZ(), IHRegistry.CLACK.get(), SoundSource.NEUTRAL,
                     0.25F + (float) Math.abs(moved) * 0.5F, 0.9F + random.nextFloat() * 0.2F, false);
         }
-        if (kind == CarKind.LOCOMOTIVE) locoEffects(Math.abs(moved));
+        if (structure.isLocomotive()) locoEffects(Math.abs(moved));
     }
 
     private void locoEffects(double moved) {
         boolean burning = fire() > 0;
-        Vec3 chimney = toWorld(new Vec3(0, 4.5, 4.35), curYaw, curPitch);
         if (chuffCooldown > 0) chuffCooldown--;
+        if (structure.chimneys.isEmpty()) return;
         if (burning) {
             chuffDist += moved;
-            boolean working = Math.abs(throttle()) > 0.01 || isAuto();
-            if (moved > 0.02 && working && chuffDist > 1.25 && chuffCooldown == 0) {
+            boolean working = Math.abs(throttle()) > 0.01 || isAuto() || Math.abs(speed()) > 0.01;
+            boolean chuff = moved > 0.02 && working && chuffDist > 1.25 && chuffCooldown == 0;
+            if (chuff) {
                 chuffDist = 0;
                 chuffCooldown = 2;
-                level().playLocalSound(chimney.x, chimney.y, chimney.z, IHRegistry.CHUFF.get(), SoundSource.NEUTRAL,
-                        0.9F, 0.9F + random.nextFloat() * 0.15F, false);
-                for (int i = 0; i < 4; i++)
-                    level().addAlwaysVisibleParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, true, chimney.x, chimney.y, chimney.z,
-                            (random.nextDouble() - 0.5) * 0.05, 0.12 + random.nextDouble() * 0.05, (random.nextDouble() - 0.5) * 0.05);
-            } else if (random.nextInt(moved > 0.02 ? 3 : 8) == 0) {
-                level().addAlwaysVisibleParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, true, chimney.x, chimney.y, chimney.z,
-                        0, 0.05 + random.nextDouble() * 0.03, 0);
+                Vec3 c = toWorld(structure.chimneys.get(0), curYaw, curPitch);
+                level().playLocalSound(c.x, c.y, c.z, IHRegistry.CHUFF.get(), SoundSource.NEUTRAL, 0.9F, 0.9F + random.nextFloat() * 0.15F, false);
             }
-            if (random.nextInt(4) == 0) {
-                Vec3 box = toWorld(new Vec3(random.nextDouble() * 1.2 - 0.6, 1.4, -1.45), curYaw, curPitch);
-                level().addParticle(ParticleTypes.SMALL_FLAME, box.x, box.y, box.z, 0, 0.01, 0);
+            for (Vec3 local : structure.chimneys) {
+                Vec3 c = toWorld(local, curYaw, curPitch);
+                if (chuff) {
+                    for (int i = 0; i < 3; i++)
+                        level().addAlwaysVisibleParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, true, c.x, c.y, c.z,
+                                (random.nextDouble() - 0.5) * 0.05, 0.12 + random.nextDouble() * 0.05, (random.nextDouble() - 0.5) * 0.05);
+                } else if (random.nextInt(moved > 0.02 ? 3 : 8) == 0) {
+                    level().addAlwaysVisibleParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, true, c.x, c.y, c.z,
+                            0, 0.05 + random.nextDouble() * 0.03, 0);
+                }
             }
         }
         if (pressure() > 0.96F && random.nextInt(6) == 0) {
-            Vec3 valve = toWorld(new Vec3(0, 4.0, 0.2), curYaw, curPitch);
+            Vec3 valve = toWorld(structure.chimneys.get(0).add(0, -0.3, 0), curYaw, curPitch);
             level().addParticle(ParticleTypes.CLOUD, valve.x, valve.y, valve.z, 0, 0.15, 0);
             if (random.nextInt(8) == 0)
                 level().playLocalSound(valve.x, valve.y, valve.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.NEUTRAL, 0.3F, 1.6F, false);

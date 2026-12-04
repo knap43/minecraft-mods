@@ -1,0 +1,1 @@
+{ "parent": "minecraft:block/cube_column", "textures": { "end": "ironhorse:block/boiler_top", "side": "ironhorse:block/boiler_side" } }

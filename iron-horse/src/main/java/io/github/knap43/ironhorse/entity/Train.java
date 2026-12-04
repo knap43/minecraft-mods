@@ -29,7 +29,7 @@ public final class Train {
     public static final double POWER = 0.024;
 
     public final List<UUID> cars = new ArrayList<>();
-    public final List<CarKind> kinds = new ArrayList<>();
+    public final List<CarSpec> specs = new ArrayList<>();
     public final List<Boolean> flipped = new ArrayList<>();
     /** Where each car last was, to keep its chunk loaded while waiting for it to load. */
     public final List<Vec3> lastPos = new ArrayList<>();
@@ -51,20 +51,20 @@ public final class Train {
 
     public double length() {
         double l = 0;
-        for (CarKind k : kinds) l += k.length;
-        return l + CarKind.GAP * Math.max(0, kinds.size() - 1);
+        for (CarSpec k : specs) l += k.length();
+        return l + CarSpec.GAP * Math.max(0, specs.size() - 1);
     }
 
     /** Distance from the train's front to the front of car {@code i}. */
     public double offset(int i) {
         double o = 0;
-        for (int j = 0; j < i; j++) o += kinds.get(j).length + CarKind.GAP;
+        for (int j = 0; j < i; j++) o += specs.get(j).length() + CarSpec.GAP;
         return o;
     }
 
     public double mass() {
         double m = 0;
-        for (CarKind k : kinds) m += k.mass;
+        for (CarSpec k : specs) m += k.mass();
         return m;
     }
 
@@ -108,11 +108,14 @@ public final class Train {
     }
 
     public Pose carPose(TrackGraph g, int i) {
-        CarKind k = kinds.get(i);
-        double centre = front - offset(i) - k.length / 2;
-        double b = k.bogieOffset();
-        Vec3 pf = pointAt(g, centre + b);
-        Vec3 pr = pointAt(g, centre - b);
+        CarSpec k = specs.get(i);
+        double carFront = front - offset(i);
+        // A car turned round has its own rear bogie towards the front of the train.
+        double bf = flipped.get(i) ? k.bogieRear() : k.bogieFront();
+        double br = flipped.get(i) ? k.bogieFront() : k.bogieRear();
+        double centre = carFront - (bf + k.length() - br) / 2;
+        Vec3 pf = pointAt(g, carFront - bf);
+        Vec3 pr = pointAt(g, carFront - k.length() + br);
         Vec3 mid = pf.add(pr).scale(0.5).add(0, RAIL_TOP, 0);
         Vec3 fwd = pf.subtract(pr);
         if (fwd.lengthSqr() < 1e-8) fwd = g.tangent(locate(g, centre).seg, locate(g, centre).along);
@@ -258,7 +261,7 @@ public final class Train {
         t.front = front - offset(from);
         for (int i = from; i < to; i++) {
             t.cars.add(cars.get(i));
-            t.kinds.add(kinds.get(i));
+            t.specs.add(specs.get(i));
             t.flipped.add(flipped.get(i));
             t.lastPos.add(lastPos.get(i));
         }
@@ -278,7 +281,7 @@ public final class Train {
         t.front = total - (front - length());
         for (int i = cars.size() - 1; i >= 0; i--) {
             t.cars.add(cars.get(i));
-            t.kinds.add(kinds.get(i));
+            t.specs.add(specs.get(i));
             t.flipped.add(!flipped.get(i));
             t.lastPos.add(lastPos.get(i));
         }
@@ -323,7 +326,7 @@ public final class Train {
         t.speed = 0;
         for (Train part : new Train[]{ahead, back}) {
             t.cars.addAll(part.cars);
-            t.kinds.addAll(part.kinds);
+            t.specs.addAll(part.specs);
             t.flipped.addAll(part.flipped);
             t.lastPos.addAll(part.lastPos);
         }
@@ -358,7 +361,7 @@ public final class Train {
         for (int i = 0; i < cars.size(); i++) {
             CompoundTag c = new CompoundTag();
             c.putUUID("id", cars.get(i));
-            c.putString("kind", kinds.get(i).id);
+            c.put("spec", specs.get(i).save());
             c.putBoolean("flipped", flipped.get(i));
             Vec3 p = lastPos.get(i);
             c.putDouble("x", p.x);
@@ -393,7 +396,7 @@ public final class Train {
         for (Tag raw : tag.getList("cars", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) raw;
             t.cars.add(c.getUUID("id"));
-            t.kinds.add(CarKind.byId(c.getString("kind")));
+            t.specs.add(CarSpec.load(c.getCompound("spec")));
             t.flipped.add(c.getBoolean("flipped"));
             t.lastPos.add(new Vec3(c.getDouble("x"), c.getDouble("y"), c.getDouble("z")));
         }

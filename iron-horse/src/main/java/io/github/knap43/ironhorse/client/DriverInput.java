@@ -1,6 +1,5 @@
 package io.github.knap43.ironhorse.client;
 
-import io.github.knap43.ironhorse.entity.CarKind;
 import io.github.knap43.ironhorse.entity.TrainCar;
 import io.github.knap43.ironhorse.network.IHNetwork;
 import net.minecraft.client.Minecraft;
@@ -20,8 +19,7 @@ public final class DriverInput {
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.screen != null
-                || !(mc.player.getVehicle() instanceof TrainCar loco) || loco.kind != CarKind.LOCOMOTIVE
-                || loco.getFirstPassenger() != mc.player) {
+                || !(mc.player.getVehicle() instanceof TrainCar loco) || !loco.isDriver(mc.player)) {
             upHeld = downHeld = 0;
             jumpWas = leftWas = rightWas = false;
             return;

@@ -1,6 +1,5 @@
 package io.github.knap43.ironhorse.client;
 
-import io.github.knap43.ironhorse.entity.CarKind;
 import io.github.knap43.ironhorse.entity.TrainCar;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
@@ -26,8 +25,7 @@ public final class DriverHud {
     public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) return;
-        if (!(mc.player.getVehicle() instanceof TrainCar loco) || loco.kind != CarKind.LOCOMOTIVE) return;
-        if (loco.getFirstPassenger() != mc.player) return;
+        if (!(mc.player.getVehicle() instanceof TrainCar loco) || !loco.isDriver(mc.player)) return;
         Font font = mc.font;
         int x = 6, y = 6, w = 196;
         Component status = status(loco.status());
@@ -42,7 +40,7 @@ public final class DriverHud {
         g.drawString(font, lever, x + 100, y, 0xFFFFFF);
 
         row(g, font, x, y + 13, "gui.ironhorse.steam", loco.pressure(), 0xFFE0A030);
-        row(g, font, x, y + 24, "gui.ironhorse.water", (float) loco.water() / loco.tankSize(), 0xFF3A7BD5);
+        row(g, font, x, y + 24, "gui.ironhorse.water", loco.tankSize() == 0 ? 0 : (float) loco.water() / loco.tankSize(), 0xFF3A7BD5);
         row(g, font, x, y + 35, "gui.ironhorse.fire", loco.fire(), 0xFFE04020);
         g.drawString(font, Component.translatable("gui.ironhorse.coal_count", loco.fuelCount()), x + 150, y + 35, 0xDDDDDD);
         int ly = y + 47;

@@ -1,0 +1,6 @@
+{ "variants": {
+  "facing=north": { "model": "ironhorse:block/regulator" },
+  "facing=east": { "model": "ironhorse:block/regulator", "y": 90 },
+  "facing=south": { "model": "ironhorse:block/regulator", "y": 180 },
+  "facing=west": { "model": "ironhorse:block/regulator", "y": 270 }
+} }

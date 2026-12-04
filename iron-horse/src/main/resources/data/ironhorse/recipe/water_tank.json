@@ -1,0 +1,4 @@
+{ "type": "minecraft:crafting_shaped", "category": "misc",
+  "pattern": ["I I", "IKI", "III"],
+  "key": { "I": { "item": "minecraft:iron_ingot" }, "K": { "item": "minecraft:bucket" } },
+  "result": { "id": "ironhorse:water_tank", "count": 2 } }

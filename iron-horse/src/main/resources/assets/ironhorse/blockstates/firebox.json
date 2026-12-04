@@ -1,0 +1,6 @@
+{ "variants": {
+  "facing=north": { "model": "ironhorse:block/firebox" },
+  "facing=east": { "model": "ironhorse:block/firebox", "y": 90 },
+  "facing=south": { "model": "ironhorse:block/firebox", "y": 180 },
+  "facing=west": { "model": "ironhorse:block/firebox", "y": 270 }
+} }

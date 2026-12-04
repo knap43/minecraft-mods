@@ -1,0 +1,4 @@
+{ "type": "minecraft:crafting_shaped", "category": "misc",
+  "pattern": ["L", "I", "S"],
+  "key": { "L": { "item": "minecraft:lever" }, "I": { "item": "minecraft:iron_ingot" }, "S": { "tag": "minecraft:wooden_slabs" } },
+  "result": { "id": "ironhorse:regulator", "count": 1 } }

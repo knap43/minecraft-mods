@@ -1,0 +1,4 @@
+{ "type": "minecraft:crafting_shaped", "category": "misc",
+  "pattern": ["CCC", "CKC", "CCC"],
+  "key": { "C": { "item": "minecraft:copper_ingot" }, "K": { "item": "minecraft:cauldron" } },
+  "result": { "id": "ironhorse:boiler", "count": 1 } }

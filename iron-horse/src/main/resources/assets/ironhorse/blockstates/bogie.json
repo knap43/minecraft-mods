@@ -1,0 +1,1 @@
+{ "variants": { "axis=z": { "model": "ironhorse:block/bogie" }, "axis=x": { "model": "ironhorse:block/bogie", "y": 90 } } }

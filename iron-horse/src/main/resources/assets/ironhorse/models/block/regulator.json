@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": { "particle": "minecraft:block/dark_oak_planks", "seat": "minecraft:block/dark_oak_planks", "iron": "minecraft:block/iron_block", "knob": "minecraft:block/red_concrete" },
+  "elements": [
+    { "from": [1, 0, 1], "to": [15, 8, 15], "faces": {
+      "north": {"uv": [1, 8, 15, 16], "texture": "#seat"}, "south": {"uv": [1, 8, 15, 16], "texture": "#seat"},
+      "east": {"uv": [1, 8, 15, 16], "texture": "#seat"}, "west": {"uv": [1, 8, 15, 16], "texture": "#seat"},
+      "up": {"uv": [1, 1, 15, 15], "texture": "#seat"}, "down": {"uv": [1, 1, 15, 15], "texture": "#seat", "cullface": "down"} } },
+    { "from": [7, 8, 1], "to": [9, 15, 3], "rotation": {"angle": -22.5, "axis": "x", "origin": [8, 8, 2]}, "faces": {
+      "north": {"uv": [7, 1, 9, 8], "texture": "#iron"}, "south": {"uv": [7, 1, 9, 8], "texture": "#iron"},
+      "east": {"uv": [7, 1, 9, 8], "texture": "#iron"}, "west": {"uv": [7, 1, 9, 8], "texture": "#iron"} } },
+    { "from": [6.5, 14, 2.5], "to": [9.5, 16, 5.5], "rotation": {"angle": -22.5, "axis": "x", "origin": [8, 8, 2]}, "faces": {
+      "north": {"uv": [0, 0, 3, 2], "texture": "#knob"}, "south": {"uv": [0, 0, 3, 2], "texture": "#knob"},
+      "east": {"uv": [0, 0, 3, 2], "texture": "#knob"}, "west": {"uv": [0, 0, 3, 2], "texture": "#knob"},
+      "up": {"uv": [0, 0, 3, 3], "texture": "#knob"}, "down": {"uv": [0, 0, 3, 3], "texture": "#knob"} } }
+  ]
+}
