@@ -386,6 +386,7 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
     /** Whether an entity's feet rest on this car. */
     public boolean supports(Entity e) {
         if (e == this || e.getVehicle() != null || e instanceof TrainCar || e.isSpectator()) return false;
+        if (climbs(e)) return true;
         AABB f = e.getBoundingBox();
         List<net.minecraft.world.phys.shapes.VoxelShape> under = new ArrayList<>();
         collectCollisions(new AABB(f.minX + 0.01, f.minY - 0.2, f.minZ + 0.01, f.maxX - 0.01, f.minY + 0.01, f.maxZ - 0.01), under);
@@ -574,8 +575,9 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
         Vec3 dir = toLocalDir(player.getViewVector(1));
         double reach = player.blockInteractionRange() + 1;
         for (double t = 0; t <= reach; t += 0.05) {
-            BlockPos cell = structure.cellAt(from.add(dir.scale(t)));
-            if (structure.blocks.containsKey(cell)) return cell;
+            Vec3 p = from.add(dir.scale(t));
+            BlockPos cell = structure.cellAt(p);
+            if (structure.blocks.containsKey(cell) && structure.outlineContains(cell, p)) return cell;
         }
         return null;
     }
@@ -1139,6 +1141,13 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
             if (structure.fireboxes > 0 || structure.regulators > 0) openMenu(sp);
             return InteractionResult.CONSUME;
         }
+        if (st.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN)
+                && (st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock
+                || st.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock
+                || st.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock)) {
+            toggle(sl, cell, st, at);
+            return InteractionResult.CONSUME;
+        }
         if (CarStructure.isSeat(st)) {
             int seat = structure.seats.indexOf(cell);
             if (seatTaken(seat)) {
@@ -1173,6 +1182,50 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
         }
         player.displayClientMessage(Component.translatable("message.ironhorse.car_block"), true);
         return InteractionResult.CONSUME;
+    }
+
+    /**
+     * Opens or shuts a door, trapdoor or gate. There is no redstone aboard, so iron ones open by hand too.
+     */
+    private void toggle(ServerLevel sl, BlockPos cell, BlockState st, Vec3 at) {
+        var OPEN = net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN;
+        boolean open = !st.getValue(OPEN);
+        setCarBlock(cell, st.setValue(OPEN, open));
+        if (st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock door) {
+            // The other half of the door swings with it.
+            BlockPos other = st.getValue(net.minecraft.world.level.block.DoorBlock.HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER ? cell.above() : cell.below();
+            BlockState o = structure.blocks.get(other);
+            if (o != null && o.is(st.getBlock())) setCarBlock(other, o.setValue(OPEN, open));
+            sl.playSound(null, at.x, at.y, at.z, open ? door.type().doorOpen() : door.type().doorClose(), SoundSource.BLOCKS, 1F, sl.random.nextFloat() * 0.1F + 0.9F);
+        } else if (st.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock) {
+            boolean iron = st.is(net.minecraft.world.level.block.Blocks.IRON_TRAPDOOR);
+            sl.playSound(null, at.x, at.y, at.z, iron ? (open ? SoundEvents.IRON_TRAPDOOR_OPEN : SoundEvents.IRON_TRAPDOOR_CLOSE)
+                    : (open ? SoundEvents.WOODEN_TRAPDOOR_OPEN : SoundEvents.WOODEN_TRAPDOOR_CLOSE), SoundSource.BLOCKS, 1F, sl.random.nextFloat() * 0.1F + 0.9F);
+        } else {
+            sl.playSound(null, at.x, at.y, at.z, open ? SoundEvents.FENCE_GATE_OPEN : SoundEvents.FENCE_GATE_CLOSE, SoundSource.BLOCKS, 1F, sl.random.nextFloat() * 0.1F + 0.9F);
+        }
+        sl.gameEvent(null, open ? net.minecraft.world.level.gameevent.GameEvent.BLOCK_OPEN : net.minecraft.world.level.gameevent.GameEvent.BLOCK_CLOSE, at);
+    }
+
+    /** Changes one of the car's blocks and tells everyone who can see the car. */
+    public void setCarBlock(BlockPos cell, BlockState state) {
+        structure.setBlock(cell, state);
+        if (!level().isClientSide)
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntity(this,
+                    new io.github.knap43.ironhorse.network.IHNetwork.CarBlock(getId(), cell, net.minecraft.world.level.block.Block.getId(state)));
+    }
+
+    /** Whether a living thing is climbing a ladder (or vine, or scaffolding) on any car. */
+    public static boolean climbing(Entity e) {
+        java.util.Set<TrainCar> cars = LOADED.get(e.level());
+        if (cars == null || e.getVehicle() instanceof TrainCar) return false;
+        for (TrainCar car : cars) if (!car.isRemoved() && car.climbs(e)) return true;
+        return false;
+    }
+
+    private boolean climbs(Entity e) {
+        if (structure.isEmpty() || !getBoundingBox().intersects(e.getBoundingBox())) return false;
+        return structure.climbableAt(toLocalDir(e.position().subtract(position())));
     }
 
     private void openMenu(ServerPlayer sp) {

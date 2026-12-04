@@ -101,6 +101,21 @@ public final class IHNetwork {
         }
     }
 
+    /** One block of a car changed, as when a door on it was opened. */
+    public record CarBlock(int entity, net.minecraft.core.BlockPos cell, int state) implements CustomPacketPayload {
+        public static final Type<CarBlock> TYPE = new Type<>(IronHorse.id("car_block"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, CarBlock> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, CarBlock::entity,
+                net.minecraft.core.BlockPos.STREAM_CODEC, CarBlock::cell,
+                ByteBufCodecs.VAR_INT, CarBlock::state,
+                CarBlock::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar r = event.registrar("1");
         r.playToClient(TrackSync.TYPE, STREAM(TrackSync.STREAM_CODEC), (p, ctx) -> ClientTracks.accept(p.dimension(), p.graph()));
@@ -119,6 +134,10 @@ public final class IHNetwork {
             st.terminus = p.terminus();
             data.putStation(p.pos(), st);
             sl.sendBlockUpdated(p.pos(), sl.getBlockState(p.pos()), sl.getBlockState(p.pos()), Block.UPDATE_CLIENTS);
+        });
+        r.playToClient(CarBlock.TYPE, CarBlock.STREAM_CODEC, (p, ctx) -> {
+            if (ctx.player().level().getEntity(p.entity()) instanceof TrainCar car)
+                car.setCarBlock(p.cell(), Block.stateById(p.state()));
         });
         r.playToServer(DriverAction.TYPE, DriverAction.STREAM_CODEC, (p, ctx) -> {
             if (!(ctx.player() instanceof ServerPlayer sp)) return;

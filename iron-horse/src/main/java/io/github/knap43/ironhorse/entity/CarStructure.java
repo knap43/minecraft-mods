@@ -67,6 +67,39 @@ public final class CarStructure {
         return out;
     }
 
+    /** Changes one block in place, as when a door is opened; the car keeps its shape and parts. */
+    public void setBlock(BlockPos cell, BlockState state) {
+        if (!blocks.containsKey(cell)) return;
+        blocks.put(cell, state);
+        collision = null;
+    }
+
+    /** Whether a point in car space lies inside the outline of the block in {@code cell}. */
+    public boolean outlineContains(BlockPos cell, Vec3 local) {
+        BlockState st = blocks.get(cell);
+        if (st == null) return false;
+        Vec3 c = centre(cell);
+        double x = local.x - (c.x - 0.5), y = local.y - (c.y - 0.5), z = local.z - (c.z - 0.5);
+        for (var b : st.getShape(new Getter(this), cell).toAabbs())
+            if (x >= b.minX - 0.02 && x <= b.maxX + 0.02 && y >= b.minY - 0.02 && y <= b.maxY + 0.02 && z >= b.minZ - 0.02 && z <= b.maxZ + 0.02) return true;
+        return false;
+    }
+
+    /** Whether something whose feet are at {@code local} (car space) is on a ladder, a vine or the like. */
+    public boolean climbableAt(Vec3 local) {
+        BlockPos cell = cellAt(local);
+        BlockState st = blocks.get(cell);
+        if (st == null) return false;
+        if (st.is(net.minecraft.tags.BlockTags.CLIMBABLE)) return true;
+        // An open trapdoor over a ladder, facing the same way, carries the ladder on up.
+        if (st.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock && st.getValue(net.minecraft.world.level.block.TrapDoorBlock.OPEN)) {
+            BlockState below = blocks.get(cell.below());
+            return below != null && below.is(net.minecraft.world.level.block.Blocks.LADDER)
+                    && below.getValue(net.minecraft.world.level.block.LadderBlock.FACING) == st.getValue(net.minecraft.world.level.block.TrapDoorBlock.FACING);
+        }
+        return false;
+    }
+
     /** The car's blocks as a little world of their own, for blocks whose shape depends on their neighbours. */
     private record Getter(CarStructure s) implements net.minecraft.world.level.BlockGetter {
         @Override
