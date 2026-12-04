@@ -23,7 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Draws the railway: a gravel bed, timber sleepers and two steel rails along every segment, and buffer stops. */
+/** Draws the railway: timber sleepers on the ground and two steel rails along every segment, and buffer stops. */
 public final class TrackRenderer {
     public static final double GAUGE = 1.0;
     private static final RenderType TYPE = RenderType.entityCutout(TextureAtlas.LOCATION_BLOCKS);
@@ -232,26 +232,12 @@ public final class TrackRenderer {
             f[i] = frame(c, len * i / pieces);
             lights[i] = lightAt(level, f[i].p);
         }
-        // Gravel bed: a flat top four blocks wide with sloping shoulders.
-        b.tex("gravel", 0xB8B0A8);
-        for (int i = 0; i < pieces; i++) {
-            Frame a = f[i], z = f[i + 1];
-            b.light = lights[i];
-            float v0 = (i % 2) * 0.5F, v1 = v0 + 0.5F;
-            for (int col = -2; col < 2; col++) {
-                b.quad(a.at(col, 0.2), a.at(col + 1, 0.2), z.at(col + 1, 0.2), z.at(col, 0.2), a.up, 1F, 0, v0, 1, v1);
-            }
-            for (int s = -1; s <= 1; s += 2) {
-                Vec3 n = a.up.scale(0.9).add(a.right.scale(s * 0.45)).normalize();
-                b.quad(a.at(s * 2.0, 0.2), a.at(s * 2.45, -0.05), z.at(s * 2.45, -0.05), z.at(s * 2.0, 0.2), n, 0.85F, 0, v0, 0.45F, v1);
-            }
-        }
-        // Sleepers.
+        // Sleepers, lying on the ground and reaching up to the rails' feet.
         b.tex("spruce_planks", 0x8C6E50);
         for (double s = 0.4; s < len; s += 0.8) {
             Frame fr = frame(c, s);
             b.light = lights[Math.min(pieces, (int) Math.round(s / len * pieces))];
-            b.box(fr.at(0, 0.29), fr.right, fr.up, fr.along, 1.75, 0.09, 0.22, false);
+            b.box(fr.at(0, 0.2), fr.right, fr.up, fr.along, 1.75, 0.18, 0.22, false);
         }
         // Rails: a polished top and darker sides.
         b.tex("iron_block", 0xD8D8DC);

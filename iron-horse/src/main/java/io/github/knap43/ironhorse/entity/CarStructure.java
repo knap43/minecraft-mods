@@ -48,6 +48,53 @@ public final class CarStructure {
     /** Where smoke leaves, in car space: above the highest block over each firebox. */
     public final List<Vec3> chimneys = new ArrayList<>();
 
+    /** The solid parts of the blocks, in car space; worked out when first needed. */
+    @org.jetbrains.annotations.Nullable
+    private List<net.minecraft.world.phys.AABB> collision;
+
+    /** The boxes a walker bumps into or stands on, in car space (as {@link #centre} measures). */
+    public List<net.minecraft.world.phys.AABB> collisionBoxes() {
+        if (collision != null) return collision;
+        List<net.minecraft.world.phys.AABB> out = new ArrayList<>();
+        Getter g = new Getter(this);
+        for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
+            var shape = e.getValue().getCollisionShape(g, e.getKey(), net.minecraft.world.phys.shapes.CollisionContext.empty());
+            if (shape.isEmpty()) continue;
+            Vec3 c = centre(e.getKey());
+            for (var box : shape.toAabbs()) out.add(box.move(c.x - 0.5, c.y - 0.5, c.z - 0.5));
+        }
+        collision = out;
+        return out;
+    }
+
+    /** The car's blocks as a little world of their own, for blocks whose shape depends on their neighbours. */
+    private record Getter(CarStructure s) implements net.minecraft.world.level.BlockGetter {
+        @Override
+        public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) {
+            return null;
+        }
+
+        @Override
+        public BlockState getBlockState(BlockPos pos) {
+            return s.blocks.getOrDefault(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
+
+        @Override
+        public net.minecraft.world.level.material.FluidState getFluidState(BlockPos pos) {
+            return getBlockState(pos).getFluidState();
+        }
+
+        @Override
+        public int getHeight() {
+            return 384;
+        }
+
+        @Override
+        public int getMinBuildHeight() {
+            return -64;
+        }
+    }
+
     public static boolean isBogie(BlockState s) {
         return s.is(IHRegistry.BOGIE.get());
     }
@@ -61,6 +108,7 @@ public final class CarStructure {
         minX = minY = minZ = Integer.MAX_VALUE;
         maxX = maxY = maxZ = Integer.MIN_VALUE;
         fireboxes = boilers = tanks = regulators = 0;
+        collision = null;
         seats.clear();
         chimneys.clear();
         List<BlockPos> bogies = new ArrayList<>(), regs = new ArrayList<>(), stairs = new ArrayList<>(), fires = new ArrayList<>();

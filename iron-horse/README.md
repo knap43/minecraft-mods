@@ -82,6 +82,7 @@ A **Switch Stand** placed within 10 blocks of a junction works it: click to thro
 
 - Trains keep the chunks around them loaded while they run.
 - While you sit on a car you can't click blocks outside it; climb out first.
+- Cars are solid: walk on them and around inside them, and a moving car carries you along. Anyone seated rides through other cars' walls.
 - Anything standing on the line gets hit. Creative players are spared.
 - Track a train is standing on can't be picked up or branched from.
 

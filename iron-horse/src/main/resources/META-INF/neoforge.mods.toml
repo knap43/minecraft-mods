@@ -9,10 +9,13 @@ displayName = "Iron Horse"
 authors = "knap43"
 description = '''
 Big coal-fired steam trains on wide railways, without the engineering degree.
-Lay track by clicking where it starts and where it ends, place a locomotive and
-its cars, shovel in coal, top up the water and drive. Stations make trains shuttle
+Lay track by clicking where it starts and where it ends, build a locomotive and
+its cars out of blocks on bogies, shovel in coal, top up the water and drive. Stations make trains shuttle
 on their own.
 '''
+
+[[mixins]]
+config = "ironhorse.mixins.json"
 
 [[dependencies.ironhorse]]
 modId = "neoforge"

@@ -99,7 +99,7 @@ public final class ToolPreview {
     private static void drawCurve(PoseStack pose, VertexConsumer vc, Curve curve, float[] c) {
         double len = curve.length();
         int n = Math.max(2, (int) Math.ceil(len / 0.5));
-        double[][] offsets = {{-TrackRenderer.GAUGE, 0.65}, {TrackRenderer.GAUGE, 0.65}, {-2.1, 0.22}, {2.1, 0.22}};
+        double[][] offsets = {{-TrackRenderer.GAUGE, 0.65}, {TrackRenderer.GAUGE, 0.65}};
         for (double[] o : offsets) {
             Vec3 prev = null;
             for (int i = 0; i <= n; i++) {

@@ -78,6 +78,8 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
 
     /** Trains whose front car is loaded, per dimension, so trains can find each other. */
     private static final Map<Level, Map<UUID, TrainCar>> HEADS = new HashMap<>();
+    /** Every loaded car, per level (client and server alike), for collisions. */
+    private static final Map<Level, java.util.Set<TrainCar>> LOADED = new java.util.WeakHashMap<>();
 
     private CarStructure structure = new CarStructure();
     @Nullable
@@ -97,6 +99,8 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
     public float prevYaw, curYaw, prevPitch, curPitch;
     private float yawDelta;
     private boolean posed;
+    /** Whether the car has stood somewhere yet, so there is somewhere to carry riders from. */
+    private boolean posedOnServer;
     private double lerpX, lerpY, lerpZ;
     private int lerpSteps;
     private double chuffDist, clackDist;
@@ -324,10 +328,97 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
     }
 
     @Override
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
+        LOADED.computeIfAbsent(level(), l -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>())).add(this);
+    }
+
+    @Override
     public void onRemovedFromLevel() {
         super.onRemovedFromLevel();
         Map<UUID, TrainCar> m = HEADS.get(level());
         if (m != null) m.remove(getUUID());
+        java.util.Set<TrainCar> all = LOADED.get(level());
+        if (all != null) all.remove(this);
+    }
+
+    // ---------------------------------------------------------------- collision
+
+    /** Adds the car's solid parts that reach into {@code area}, as boxes square to the world's axes. */
+    private void collectCollisions(AABB area, List<net.minecraft.world.phys.shapes.VoxelShape> out) {
+        if (structure.isEmpty() || !getBoundingBox().intersects(area)) return;
+        double yr = Math.toRadians(bodyYaw);
+        double ac = Math.abs(Math.cos(yr)), as = Math.abs(Math.sin(yr));
+        for (AABB b : structure.collisionBoxes()) {
+            Vec3 c = toWorld(b.getCenter());
+            double hx = b.getXsize() / 2, hy = b.getYsize() / 2, hz = b.getZsize() / 2;
+            double ex = ac * hx + as * hz, ez = as * hx + ac * hz;
+            AABB w = new AABB(c.x - ex, c.y - hy, c.z - ez, c.x + ex, c.y + hy, c.z + ez);
+            if (w.intersects(area)) out.add(net.minecraft.world.phys.shapes.Shapes.create(w));
+        }
+    }
+
+    /**
+     * The solid parts of every car reaching into {@code area}, for {@code mover} to bump into or stand on.
+     * Someone seated on a car passes through cars.
+     */
+    public static List<net.minecraft.world.phys.shapes.VoxelShape> collisions(Entity mover, AABB area) {
+        java.util.Set<TrainCar> cars = LOADED.get(mover.level());
+        if (cars == null || cars.isEmpty() || mover instanceof TrainCar || mover.getVehicle() instanceof TrainCar) return List.of();
+        List<net.minecraft.world.phys.shapes.VoxelShape> out = new ArrayList<>();
+        for (TrainCar car : cars) if (!car.isRemoved()) car.collectCollisions(area, out);
+        return out;
+    }
+
+    /** Whether an entity's feet rest on this car. */
+    public boolean supports(Entity e) {
+        if (e == this || e.getVehicle() != null || e instanceof TrainCar || e.isSpectator()) return false;
+        AABB f = e.getBoundingBox();
+        List<net.minecraft.world.phys.shapes.VoxelShape> under = new ArrayList<>();
+        collectCollisions(new AABB(f.minX + 0.01, f.minY - 0.2, f.minZ + 0.01, f.maxX - 0.01, f.minY + 0.01, f.maxZ - 0.01), under);
+        for (var s : under) if (s.max(net.minecraft.core.Direction.Axis.Y) <= f.minY + 0.05) return true;
+        return false;
+    }
+
+    /** Everything standing on this car that the server moves: mobs, items, other players' mounts. */
+    private List<Entity> standing() {
+        if (structure.isEmpty()) return List.of();
+        List<Entity> out = new ArrayList<>();
+        for (Entity e : level().getEntities(this, getBoundingBox().inflate(0.5, 2.5, 0.5), x -> !(x instanceof Player)))
+            if (supports(e)) out.add(e);
+        return out;
+    }
+
+    /** Moves an entity along with the car from where it stood ({@code oldPos}, {@code oldYaw}, {@code oldPitch}). */
+    private void carry(Entity e, Vec3 oldPos, float oldYaw, float oldPitch, boolean smooth) {
+        Vec3 local = toLocal(e.position().subtract(oldPos), oldYaw, oldPitch);
+        Vec3 now = toWorld(local, bodyYaw, entityData.get(PITCH));
+        Vec3 d = now.subtract(e.position());
+        if (d.lengthSqr() < 1e-10 && Mth.wrapDegrees(bodyYaw - oldYaw) == 0) return;
+        e.setPos(now);
+        if (smooth) {
+            e.xo += d.x;
+            e.yo += d.y;
+            e.zo += d.z;
+            e.xOld += d.x;
+            e.yOld += d.y;
+            e.zOld += d.z;
+        }
+        float turn = Mth.wrapDegrees(bodyYaw - oldYaw);
+        if (turn != 0) {
+            e.setYRot(e.getYRot() + turn);
+            e.setYHeadRot(e.getYHeadRot() + turn);
+            if (smooth) e.yRotO += turn;
+        }
+    }
+
+    /** A point in the world, relative to the car's position, in car space for a car posed at {@code yaw}, {@code pitch}. */
+    private static Vec3 toLocal(Vec3 w, float yaw, float pitch) {
+        double yr = Math.toRadians(yaw), pr = Math.toRadians(pitch);
+        double cy = Math.cos(yr), sy = Math.sin(yr), cp = Math.cos(pr), sp = Math.sin(pr);
+        double lx = w.x * cy + w.z * sy;
+        double lz1 = -w.x * sy + w.z * cy;
+        return new Vec3(lx, w.y * cp - lz1 * sp, w.y * sp + lz1 * cp);
     }
 
     public static void forgetLevel(Level level) {
@@ -424,13 +515,17 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
     }
 
     public void applyPose(Train.Pose p) {
-        float old = bodyYaw;
+        float old = bodyYaw, oldPitch = entityData.get(PITCH);
+        Vec3 oldPos = position();
+        List<Entity> riders = level().isClientSide || !posedOnServer ? List.of() : standing();
+        posedOnServer = true;
         bodyYaw = p.yaw();
         yawDelta = Mth.wrapDegrees(bodyYaw - old);
         entityData.set(YAW, p.yaw());
         entityData.set(PITCH, p.pitch());
         setYRot(p.yaw());
         setPos(p.pos().x, p.pos().y, p.pos().z);
+        for (Entity e : riders) carry(e, oldPos, old, oldPitch, false);
     }
 
     /** A point given in car space (x left, y up, z forward) in the world. */
@@ -451,11 +546,7 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
 
     /** A direction in the world, in car space. */
     private Vec3 toLocalDir(Vec3 w) {
-        double yr = Math.toRadians(bodyYaw), pr = Math.toRadians(entityData.get(PITCH));
-        double cy = Math.cos(yr), sy = Math.sin(yr), cp = Math.cos(pr), sp = Math.sin(pr);
-        double lx = w.x * cy + w.z * sy;
-        double lz1 = -w.x * sy + w.z * cy;
-        return new Vec3(lx, w.y * cp - lz1 * sp, w.y * sp + lz1 * cp);
+        return toLocal(w, bodyYaw, entityData.get(PITCH));
     }
 
     /** The block of this car a player is looking at, as a grid position, or null. */
@@ -481,6 +572,9 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
             return;
         }
         ServerLevel sl = (ServerLevel) level();
+        // Someone standing on a car has nothing but air below in the world's eyes: they aren't flying.
+        for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, getBoundingBox().inflate(0.5, 2.5, 0.5)))
+            if (supports(sp)) ((io.github.knap43.ironhorse.mixin.ServerGamePacketListenerAccess) sp.connection).ironhorse$setAboveGroundTickCount(0);
         if (whistleCooldown > 0) whistleCooldown--;
         if (structure.waterCapacity() > 0) waterTick(sl);
         if (structure.isLocomotive()) steamTick();
@@ -754,7 +848,7 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
         Vec3 right = new Vec3(-fwd.z, 0, fwd.x);
         double hl = structure.halfLength(), hw = structure.halfWidth();
         for (Entity e : sl.getEntities(this, getBoundingBox(), x -> x instanceof LivingEntity && x.isAlive())) {
-            if (e.getVehicle() instanceof TrainCar || e.isSpectator()) continue;
+            if (e.getVehicle() instanceof TrainCar || e.isSpectator() || supports(e)) continue;
             if (e instanceof Player p && p.isCreative()) continue;
             Vec3 d = e.position().subtract(position());
             double along = d.dot(fwd), across = d.dot(right);
@@ -1143,11 +1237,20 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
             for (double up = -1.5; up <= 1.5; up += 0.5) {
                 Vec3 at = seat.add(right.scale(side * (structure.halfWidth() + 0.8 - Math.abs(right.dot(seat.subtract(position())))))).add(0, up, 0);
                 AABB box = passenger.getDimensions(passenger.getPose()).makeBoundingBox(at);
-                if (level().noCollision(passenger, box) && !level().getBlockState(BlockPos.containing(at).below()).isAir())
+                if (level().noCollision(passenger, box) && !level().getBlockState(BlockPos.containing(at).below()).isAir()
+                        && !insideAnyCar(box))
                     return at;
             }
         }
         return super.getDismountLocationForPassenger(passenger);
+    }
+
+    private boolean insideAnyCar(AABB box) {
+        java.util.Set<TrainCar> cars = LOADED.get(level());
+        if (cars == null) return false;
+        List<net.minecraft.world.phys.shapes.VoxelShape> hit = new ArrayList<>();
+        for (TrainCar c : cars) c.collectCollisions(box, hit);
+        return !hit.isEmpty();
     }
 
     // ---------------------------------------------------------------- breaking
@@ -1180,6 +1283,10 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
         prevPitch = curPitch;
         curYaw = prevYaw + Mth.wrapDegrees(targetYaw - prevYaw);
         curPitch = targetPitch;
+        Player me = io.github.knap43.ironhorse.client.ClientCarry.localPlayer();
+        boolean carrying = me != null && supports(me);
+        Vec3 oldPos = position();
+        float oldYaw = bodyYaw, oldPitch = prevPitch;
         yawDelta = curYaw - prevYaw;
         bodyYaw = curYaw;
         if (lerpSteps > 0) {
@@ -1188,6 +1295,8 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
         } else {
             setBoundingBox(makeBoundingBox());
         }
+        // The game moves the local player itself; take them along with the car they stand on.
+        if (carrying) carry(me, oldPos, oldYaw, oldPitch, true);
         Vec3 fwd = Vec3.directionFromRotation(0, curYaw);
         double moved = (getX() - xo) * fwd.x + (getY() - yo) * fwd.y + (getZ() - zo) * fwd.z;
         clackDist += Math.abs(moved);
