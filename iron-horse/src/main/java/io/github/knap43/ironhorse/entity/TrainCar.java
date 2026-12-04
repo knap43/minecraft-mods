@@ -982,6 +982,7 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
             if (addWater(1000)) {
                 if (!player.getAbilities().instabuild) player.setItemInHand(hand, new ItemStack(Items.BUCKET));
                 sl.playSound(null, at.x, at.y, at.z, SoundEvents.BUCKET_EMPTY, SoundSource.NEUTRAL, 1F, 1F);
+                player.displayClientMessage(Component.translatable("message.ironhorse.water_added", water / 1000, structure.waterCapacity() / 1000), true);
             } else {
                 player.displayClientMessage(Component.translatable("message.ironhorse.tank_full"), true);
             }
@@ -1000,6 +1001,9 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
             }
             fuel.setChanged();
             sl.playSound(null, at.x, at.y, at.z, SoundEvents.STONE_PLACE, SoundSource.NEUTRAL, 1F, 0.7F);
+            int coal = 0;
+            for (int i = 0; i < bucketSlot(); i++) if (fuel.getItem(i).is(IronHorse.FUEL)) coal += fuel.getItem(i).getCount();
+            player.displayClientMessage(Component.translatable(held.isEmpty() ? "message.ironhorse.coal_added" : "message.ironhorse.firebox_full", coal), true);
             return InteractionResult.CONSUME;
         }
 
@@ -1008,8 +1012,15 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
                 player.displayClientMessage(Component.translatable("message.ironhorse.stop_first"), true);
                 return InteractionResult.CONSUME;
             }
-            Assembly.Result r = Assembly.disassemble(sl, this);
-            if (r.error() != null) player.displayClientMessage(r.error().copy().withStyle(net.minecraft.ChatFormatting.RED), true);
+            Assembly.Result r;
+            try {
+                r = Assembly.disassemble(sl, this);
+            } catch (RuntimeException ex) {
+                com.mojang.logging.LogUtils.getLogger().error("Iron Horse: taking apart a car failed", ex);
+                player.displayClientMessage(Component.translatable("message.ironhorse.assembly_error").withStyle(net.minecraft.ChatFormatting.RED), false);
+                return InteractionResult.CONSUME;
+            }
+            player.displayClientMessage(r.message().copy().withStyle(r.ok() ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED), true);
             return InteractionResult.CONSUME;
         }
         if (st.is(IHRegistry.FIREBOX.get()) || (st.is(IHRegistry.REGULATOR.get()) && player.isSecondaryUseActive())) {
@@ -1025,6 +1036,7 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
             } else {
                 setSeat(player, seat);
             }
+            if (isDriver(player)) player.displayClientMessage(Component.translatable("message.ironhorse.at_controls"), true);
             return InteractionResult.CONSUME;
         }
         SimpleContainer box = structure.containers.get(cell);
@@ -1047,7 +1059,8 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
             sl.playSound(null, at.x, at.y, at.z, SoundEvents.CHEST_OPEN, SoundSource.NEUTRAL, 0.5F, 1F);
             return InteractionResult.CONSUME;
         }
-        return InteractionResult.PASS;
+        player.displayClientMessage(Component.translatable("message.ironhorse.car_block"), true);
+        return InteractionResult.CONSUME;
     }
 
     private void openMenu(ServerPlayer sp) {

@@ -38,15 +38,46 @@ public final class Assembly {
     private Assembly() {
     }
 
-    /** Why assembling or taking apart failed, or null if it worked. */
-    public record Result(@Nullable Component error) {
-        static Result ok() {
-            return new Result(null);
+    /** What came of assembling or taking apart: a description of the car, or why it failed. */
+    public record Result(Component message, boolean ok) {
+        static Result done(Component message) {
+            return new Result(message, true);
         }
 
         static Result fail(String key, Object... args) {
-            return new Result(Component.translatable("message.ironhorse." + key, args));
+            return new Result(Component.translatable("message.ironhorse." + key, args), false);
         }
+
+        /** Why it failed, or null if it worked. */
+        @Nullable
+        public Component error() {
+            return ok ? null : message;
+        }
+    }
+
+    private static net.minecraft.network.chat.MutableComponent msg(String key, Object... args) {
+        return Component.translatable("message.ironhorse." + key, args);
+    }
+
+    /** What a freshly assembled car is and what it still needs, sentence by sentence. */
+    static Component describe(CarStructure s, boolean coupled) {
+        net.minecraft.network.chat.MutableComponent m = msg("assembled", s.blocks.size(), s.maxZ - s.minZ + 1);
+        if (s.isLocomotive()) {
+            m.append(" ").append(msg("is_locomotive", s.fireboxes, s.boilers, s.waterCapacity() / 1000));
+            if (s.fireboxes != s.boilers) m.append(" ").append(msg("unmatched", s.engines()));
+            m.append(" ").append(msg(s.regulators > 0 ? "how_to_drive" : "no_regulator"));
+        } else if (s.fireboxes > 0) {
+            m.append(" ").append(msg("needs_boiler"));
+        } else if (s.boilers > 0) {
+            m.append(" ").append(msg("needs_firebox"));
+        } else if (s.tanks > 0) {
+            m.append(" ").append(msg("carries_water", s.waterCapacity() / 1000));
+        }
+        int stairs = s.seats.size() - s.regulators;
+        if (stairs > 0) m.append(" ").append(msg("seats", stairs));
+        if (!s.containers.isEmpty()) m.append(" ").append(msg("containers", s.containers.size()));
+        m.append(" ").append(msg(coupled ? "coupled_on" : "stands_alone"));
+        return m;
     }
 
     private static String at(BlockPos p) {
@@ -191,8 +222,8 @@ public final class Assembly {
         car.applyPose(pose);
         level.addFreshEntity(car);
         level.playSound(null, pose.pos().x, pose.pos().y, pose.pos().z, SoundEvents.NETHERITE_BLOCK_PLACE, SoundSource.NEUTRAL, 1F, 0.6F);
-        car.coupleNearby(level, 3.2);
-        return Result.ok();
+        boolean coupled = car.coupleNearby(level, 3.2);
+        return Result.done(describe(s, coupled));
     }
 
     /** Where each of the car's blocks would go if it were set down now, or an error. */
@@ -266,6 +297,6 @@ public final class Assembly {
         level.playSound(null, car.getX(), car.getY(), car.getZ(), SoundEvents.NETHERITE_BLOCK_BREAK, SoundSource.NEUTRAL, 1F, 0.6F);
         car.structure().containers.clear();
         car.discard();
-        return Result.ok();
+        return Result.done(msg("disassembled", s.blocks.size()));
     }
 }
