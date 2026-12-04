@@ -47,6 +47,8 @@ public final class CarStructure {
     public final List<BlockPos> seats = new ArrayList<>();
     /** Where smoke leaves, in car space: above the highest block over each firebox. */
     public final List<Vec3> chimneys = new ArrayList<>();
+    /** The headlights, by cell. */
+    public final List<BlockPos> headlights = new ArrayList<>();
 
     /** The solid parts of the blocks, in car space; worked out when first needed. */
     @org.jetbrains.annotations.Nullable
@@ -144,6 +146,7 @@ public final class CarStructure {
         collision = null;
         seats.clear();
         chimneys.clear();
+        headlights.clear();
         List<BlockPos> bogies = new ArrayList<>(), regs = new ArrayList<>(), stairs = new ArrayList<>(), fires = new ArrayList<>();
         Map<Long, Integer> top = new HashMap<>();
         for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
@@ -165,7 +168,8 @@ public final class CarStructure {
             else if (s.is(IHRegistry.REGULATOR.get())) {
                 regulators++;
                 regs.add(p);
-            } else if (s.getBlock() instanceof StairBlock) stairs.add(p);
+            } else if (s.getBlock() instanceof io.github.knap43.ironhorse.block.HeadlightBlock) headlights.add(p);
+            else if (s.getBlock() instanceof StairBlock) stairs.add(p);
         }
         Comparator<BlockPos> order = Comparator.<BlockPos>comparingInt(BlockPos::getZ).reversed()
                 .thenComparingInt(BlockPos::getX).thenComparingInt(BlockPos::getY);

@@ -119,5 +119,14 @@
   "message.ironhorse.coal_added": "Coal in the fireboxes: %s.",
   "message.ironhorse.firebox_full": "The fireboxes are full (%s coal).",
   "message.ironhorse.at_controls": "At the controls: W/S lever, A/D next switch, Space whistle, E cab, Shift climb out.",
-  "message.ironhorse.car_block": "Part of a railway car. Click its Car Assembler while it stands still to take it apart."
+  "message.ironhorse.car_block": "Part of a railway car. Click its Car Assembler while it stands still to take it apart.",
+  "block.ironhorse.headlight": "Headlight",
+  "block.ironhorse.headlight.tip": "Put it on a car facing ahead. The driver switches the train's headlights with L, and they light the line in front.",
+  "key.categories.ironhorse": "Iron Horse",
+  "key.ironhorse.headlights": "Headlights (while driving)",
+  "message.ironhorse.lights_on": "Headlights on",
+  "message.ironhorse.lights_off": "Headlights off",
+  "gui.ironhorse.lights_on": "Lights: on",
+  "gui.ironhorse.lights_off": "Lights: off",
+  "gui.ironhorse.lights.tip": "Switch the train's headlights on or off (L while driving)."
 }

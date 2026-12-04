@@ -2,7 +2,10 @@ package io.github.knap43.ironhorse.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.logging.LogUtils;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import io.github.knap43.ironhorse.entity.CarStructure;
 import io.github.knap43.ironhorse.entity.Train;
 import io.github.knap43.ironhorse.entity.TrainCar;
@@ -70,6 +73,7 @@ public final class CarRenderer extends EntityRenderer<TrainCar> {
         drawBlocks(car, s, pose, buffers, light, partial);
         drawBogies(car, s, pose, buffers, light, partial);
         drawCouplings(car, s, pose, buffers, light);
+        if (car.lightsOn()) drawBeams(s, pose, buffers);
         pose.popPose();
         super.render(car, entityYaw, partial, pose, buffers, light);
     }
@@ -78,6 +82,8 @@ public final class CarRenderer extends EntityRenderer<TrainCar> {
         Minecraft mc = Minecraft.getInstance();
         BlockRenderDispatcher blocks = mc.getBlockRenderer();
         Getter getter = new Getter(s, car.level(), BlockPos.containing(car.position()), light);
+        Getter glowing = new Getter(s, car.level(), BlockPos.containing(car.position()), Kit.FULL_BRIGHT);
+        boolean lit = car.lightsOn();
         RandomSource random = RandomSource.create();
         Map<BlockPos, BlockEntity> bes = clientBlockEntities(car, s);
         for (Map.Entry<BlockPos, BlockState> e : s.blocks.entrySet()) {
@@ -85,6 +91,9 @@ public final class CarRenderer extends EntityRenderer<TrainCar> {
             BlockState st = e.getValue();
             // Bogies are drawn by drawBogies, with wheels that turn.
             if (CarStructure.isBogie(st)) continue;
+            // A switched-on headlight shines whatever the light around it.
+            boolean shining = lit && st.getBlock() instanceof io.github.knap43.ironhorse.block.HeadlightBlock;
+            if (shining) st = st.setValue(io.github.knap43.ironhorse.block.HeadlightBlock.LIT, true);
             pose.pushPose();
             pose.translate(p.getX() - 0.5, p.getY() - Train.RAIL_TOP, p.getZ() - s.zMid - 0.5);
             if (st.getRenderShape() == RenderShape.MODEL) {
@@ -92,7 +101,7 @@ public final class CarRenderer extends EntityRenderer<TrainCar> {
                 long seed = st.getSeed(p);
                 random.setSeed(seed);
                 for (RenderType rt : model.getRenderTypes(st, random, ModelData.EMPTY)) {
-                    blocks.getModelRenderer().tesselateBlock(getter, model, st, p, pose,
+                    blocks.getModelRenderer().tesselateBlock(shining ? glowing : getter, model, st, p, pose,
                             buffers.getBuffer(RenderTypeHelper.getMovingBlockRenderType(rt)), true, random, seed,
                             OverlayTexture.NO_OVERLAY, ModelData.EMPTY, rt);
                 }
@@ -154,6 +163,42 @@ public final class CarRenderer extends EntityRenderer<TrainCar> {
             }
             start = i;
         }
+    }
+
+    /** How far a headlight's beam is drawn, and how wide it opens. */
+    private static final double BEAM_LENGTH = 9, BEAM_START = 0.32, BEAM_END = 2.2;
+
+    /** A soft cone of light in front of each switched-on headlight. */
+    private static void drawBeams(CarStructure s, PoseStack pose, MultiBufferSource buffers) {
+        if (s.headlights.isEmpty()) return;
+        VertexConsumer vc = buffers.getBuffer(RenderType.lightning());
+        for (BlockPos cell : s.headlights) {
+            BlockState st = s.blocks.get(cell);
+            if (st == null) continue;
+            Direction d = st.getValue(io.github.knap43.ironhorse.block.HeadlightBlock.FACING);
+            pose.pushPose();
+            Vec3 lens = s.centre(cell).add(d.getStepX() * 0.45, 0.06, d.getStepZ() * 0.45);
+            pose.translate(lens.x, lens.y, lens.z);
+            // Turn so that +z runs along the beam.
+            pose.mulPose(Axis.YP.rotationDegrees(-d.toYRot()));
+            Matrix4f m = pose.last().pose();
+            double a = BEAM_START, b = BEAM_END, len = BEAM_LENGTH;
+            double[][] near = {{-a, -a}, {a, -a}, {a, a}, {-a, a}};
+            double[][] far = {{-b, -b * 0.6}, {b, -b * 0.6}, {b, b * 0.6}, {-b, b * 0.6}};
+            for (int i = 0; i < 4; i++) {
+                int j = (i + 1) % 4;
+                beamQuad(vc, m, near[i], near[j], far[j], far[i], len);
+                beamQuad(vc, m, near[j], near[i], far[i], far[j], len);
+            }
+            pose.popPose();
+        }
+    }
+
+    private static void beamQuad(VertexConsumer vc, Matrix4f m, double[] n0, double[] n1, double[] f1, double[] f0, double len) {
+        vc.addVertex(m, (float) n0[0], (float) n0[1], 0).setColor(1F, 0.95F, 0.75F, 0.22F);
+        vc.addVertex(m, (float) n1[0], (float) n1[1], 0).setColor(1F, 0.95F, 0.75F, 0.22F);
+        vc.addVertex(m, (float) f1[0], (float) f1[1], (float) len).setColor(1F, 0.95F, 0.75F, 0F);
+        vc.addVertex(m, (float) f0[0], (float) f0[1], (float) len).setColor(1F, 0.95F, 0.75F, 0F);
     }
 
     /** Height of the couplings above the rails: just under a floor built on the bogies. */

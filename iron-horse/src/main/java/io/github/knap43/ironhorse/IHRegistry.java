@@ -77,7 +77,11 @@ public final class IHRegistry {
     public static final DeferredItem<?> FIREBOX_ITEM = ITEMS.registerSimpleBlockItem(FIREBOX);
     public static final DeferredItem<?> BOILER_ITEM = ITEMS.registerSimpleBlockItem(BOILER);
     public static final DeferredItem<?> WATER_TANK_ITEM = ITEMS.registerSimpleBlockItem(WATER_TANK);
+    public static final DeferredBlock<io.github.knap43.ironhorse.block.HeadlightBlock> HEADLIGHT = BLOCKS.register("headlight",
+            () -> new io.github.knap43.ironhorse.block.HeadlightBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2F)
+                    .sound(SoundType.LANTERN).noOcclusion()));
     public static final DeferredItem<?> REGULATOR_ITEM = ITEMS.registerSimpleBlockItem(REGULATOR);
+    public static final DeferredItem<?> HEADLIGHT_ITEM = ITEMS.registerSimpleBlockItem(HEADLIGHT);
 
     public static final Supplier<EntityType<TrainCar>> TRAIN_CAR = ENTITIES.register("train_car",
             () -> EntityType.Builder.<TrainCar>of(TrainCar::new, MobCategory.MISC)
@@ -110,6 +114,7 @@ public final class IHRegistry {
                 out.accept(BOILER_ITEM.get());
                 out.accept(WATER_TANK_ITEM.get());
                 out.accept(REGULATOR_ITEM.get());
+                out.accept(HEADLIGHT_ITEM.get());
                 out.accept(STATION_ITEM.get());
                 out.accept(SWITCH_STAND_ITEM.get());
             })

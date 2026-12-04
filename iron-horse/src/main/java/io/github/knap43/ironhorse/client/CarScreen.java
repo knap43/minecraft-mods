@@ -14,7 +14,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** A car's cab: fire, boiler, water and automatic running. */
 public final class CarScreen extends AbstractContainerScreen<CarMenu> {
     private static final int TEXT = 0x404040;
-    private Button auto;
+    private Button auto, lights;
 
     public CarScreen(CarMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
@@ -32,7 +32,16 @@ public final class CarScreen extends AbstractContainerScreen<CarMenu> {
                     .bounds(leftPos + 108, topPos + 3, 62, 14)
                     .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("gui.ironhorse.auto.tip")))
                     .build());
+            lights = addRenderableWidget(Button.builder(lightsLabel(), b -> PacketDistributor.sendToServer(
+                            new IHNetwork.DriverAction(menu.car.getId(), TrainCar.ACTION_LIGHTS)))
+                    .bounds(leftPos + 48, topPos + 3, 58, 14)
+                    .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("gui.ironhorse.lights.tip")))
+                    .build());
         }
+    }
+
+    private Component lightsLabel() {
+        return Component.translatable(menu.car != null && menu.car.lightsOn() ? "gui.ironhorse.lights_on" : "gui.ironhorse.lights_off");
     }
 
     private Component autoLabel() {
@@ -44,6 +53,7 @@ public final class CarScreen extends AbstractContainerScreen<CarMenu> {
     protected void containerTick() {
         super.containerTick();
         if (auto != null) auto.setMessage(autoLabel());
+        if (lights != null) lights.setMessage(lightsLabel());
     }
 
     @Override

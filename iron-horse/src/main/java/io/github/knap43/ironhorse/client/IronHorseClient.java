@@ -26,6 +26,7 @@ import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 public final class IronHorseClient {
     public IronHorseClient(IEventBus modBus) {
         modBus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(IHRegistry.TRAIN_CAR.get(), CarRenderer::new));
+        modBus.addListener((net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent e) -> e.register(DriverInput.LIGHTS));
         modBus.addListener((RegisterMenuScreensEvent e) -> e.register(IHRegistry.CAR_MENU.get(), CarScreen::new));
         modBus.addListener((RegisterGuiLayersEvent e) ->
                 e.registerAbove(VanillaGuiLayers.HOTBAR, IronHorse.id("driver"), DriverHud::render));

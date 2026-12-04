@@ -13,6 +13,10 @@ public final class DriverInput {
     private static int upHeld, downHeld;
     private static boolean jumpWas, leftWas, rightWas;
 
+    /** L, while driving: the train's headlights on or off. */
+    public static final net.minecraft.client.KeyMapping LIGHTS = new net.minecraft.client.KeyMapping(
+            "key.ironhorse.headlights", org.lwjgl.glfw.GLFW.GLFW_KEY_L, "key.categories.ironhorse");
+
     private DriverInput() {
     }
 
@@ -22,6 +26,9 @@ public final class DriverInput {
                 || !(mc.player.getVehicle() instanceof TrainCar loco) || !loco.isDriver(mc.player)) {
             upHeld = downHeld = 0;
             jumpWas = leftWas = rightWas = false;
+            while (LIGHTS.consumeClick()) {
+                // Not driving: the key does nothing.
+            }
             return;
         }
         upHeld = repeat(mc.options.keyUp.isDown(), upHeld, loco, TrainCar.ACTION_THROTTLE_UP);
@@ -29,6 +36,7 @@ public final class DriverInput {
         jumpWas = edge(mc.options.keyJump.isDown(), jumpWas, loco, TrainCar.ACTION_WHISTLE);
         leftWas = edge(mc.options.keyLeft.isDown(), leftWas, loco, TrainCar.ACTION_SWITCH_LEFT);
         rightWas = edge(mc.options.keyRight.isDown(), rightWas, loco, TrainCar.ACTION_SWITCH_RIGHT);
+        while (LIGHTS.consumeClick()) send(loco, TrainCar.ACTION_LIGHTS);
     }
 
     private static int repeat(boolean down, int held, TrainCar loco, int action) {

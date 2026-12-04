@@ -17,6 +17,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -66,6 +67,8 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
     private static final EntityDataAccessor<Float> SPEED = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> FLIPPED = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> AUTO = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.BOOLEAN);
+    /** Whether the car's headlights are switched on. */
+    private static final EntityDataAccessor<Boolean> LIGHTS = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.BOOLEAN);
     /** Which of the car's own ends are coupled to a neighbour: 1 the front, 2 the rear. */
     private static final EntityDataAccessor<Byte> COUPLED = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<String> STATUS = SynchedEntityData.defineId(TrainCar.class, EntityDataSerializers.STRING);
@@ -76,7 +79,7 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
     private static final int BURN_RATE = 3;
 
     public static final int ACTION_THROTTLE_UP = 1, ACTION_THROTTLE_DOWN = 2, ACTION_WHISTLE = 3,
-            ACTION_SWITCH_LEFT = 4, ACTION_SWITCH_RIGHT = 5, ACTION_TOGGLE_AUTO = 6, ACTION_STOP = 7, ACTION_OPEN_CAB = 8;
+            ACTION_SWITCH_LEFT = 4, ACTION_SWITCH_RIGHT = 5, ACTION_TOGGLE_AUTO = 6, ACTION_STOP = 7, ACTION_OPEN_CAB = 8, ACTION_LIGHTS = 9;
 
     /** Trains whose front car is loaded, per dimension, so trains can find each other. */
     private static final Map<Level, Map<UUID, TrainCar>> HEADS = new HashMap<>();
@@ -136,6 +139,7 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
         b.define(SPEED, 0F);
         b.define(FLIPPED, false);
         b.define(AUTO, false);
+        b.define(LIGHTS, false);
         b.define(STATUS, "");
         b.define(COUPLED, (byte) 0);
         b.define(SEATS, new CompoundTag());
@@ -267,6 +271,10 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
         return entityData.get(SPEED);
     }
 
+    public boolean lightsOn() {
+        return entityData.get(LIGHTS);
+    }
+
     public boolean isAuto() {
         return entityData.get(AUTO);
     }
@@ -291,6 +299,10 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
         entityData.set(PITCH, tag.getFloat("bodyPitch"));
         entityData.set(FLIPPED, tag.getBoolean("flipped"));
         fuel.fromTag(tag.getList("fuel", Tag.TAG_COMPOUND), registryAccess());
+        entityData.set(LIGHTS, tag.getBoolean("lights"));
+        // Light left in the world when the car was last unloaded; it is taken away on the first tick.
+        staleLights.clear();
+        for (long l : tag.getLongArray("lightBlocks")) staleLights.add(BlockPos.of(l));
     }
 
     @Override
@@ -306,6 +318,98 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
         tag.putFloat("bodyPitch", entityData.get(PITCH));
         tag.putBoolean("flipped", isFlipped());
         tag.put("fuel", fuel.createTag(registryAccess()));
+        tag.putBoolean("lights", lightsOn());
+        long[] lit = new long[litBlocks.size() + staleLights.size()];
+        int n = 0;
+        for (BlockPos p : litBlocks) lit[n++] = p.asLong();
+        for (BlockPos p : staleLights) lit[n++] = p.asLong();
+        tag.putLongArray("lightBlocks", lit);
+    }
+
+    // ---------------------------------------------------------------- headlights
+
+    /** Light blocks this car has put in the world ahead of its headlights. */
+    private final java.util.Set<BlockPos> litBlocks = new java.util.HashSet<>();
+    /** Light blocks from before the car was last unloaded. */
+    private final List<BlockPos> staleLights = new ArrayList<>();
+    /** How far ahead of a headlight light is put, and how bright. */
+    private static final double[] BEAM_AT = {0.8, 3, 6, 9, 12, 15, 18};
+    private static final int[] BEAM_LEVEL = {15, 15, 15, 14, 14, 13, 12};
+
+    /** A headlight's lens and the way it points, in the world. */
+    public record Lamp(Vec3 pos, Vec3 dir) {
+    }
+
+    public List<Lamp> lamps() {
+        List<Lamp> out = new ArrayList<>();
+        for (BlockPos cell : structure.headlights) {
+            BlockState st = structure.blocks.get(cell);
+            if (st == null) continue;
+            Direction d = st.getValue(io.github.knap43.ironhorse.block.HeadlightBlock.FACING);
+            Vec3 local = new Vec3(d.getStepX(), 0, d.getStepZ());
+            Vec3 dir = toWorld(local).subtract(position()).normalize();
+            Vec3 lens = toWorld(structure.centre(cell).add(local.scale(0.45)).add(0, 0.1, 0));
+            out.add(new Lamp(lens, dir));
+        }
+        return out;
+    }
+
+    /** Keeps invisible light blocks in the air ahead of the lit headlights, moving with the train. */
+    private void lightTick(ServerLevel sl) {
+        if (!staleLights.isEmpty()) {
+            for (BlockPos p : staleLights) unlight(sl, p);
+            staleLights.clear();
+        }
+        if ((tickCount & 1) != 0) return;
+        java.util.Map<BlockPos, Integer> want = new java.util.HashMap<>();
+        if (lightsOn()) {
+            for (Lamp l : lamps()) {
+                for (int i = 0; i < BEAM_AT.length; i++) {
+                    Vec3 at = l.pos().add(l.dir().scale(BEAM_AT[i]));
+                    BlockPos p = BlockPos.containing(at);
+                    // Where the beam meets something, light the air just above it instead.
+                    if (!sl.getBlockState(p).isAir() && !litBlocks.contains(p)) p = p.above();
+                    want.merge(p, BEAM_LEVEL[i], Math::max);
+                }
+            }
+        }
+        for (java.util.Iterator<BlockPos> it = litBlocks.iterator(); it.hasNext(); ) {
+            BlockPos p = it.next();
+            if (!want.containsKey(p)) {
+                unlight(sl, p);
+                it.remove();
+            }
+        }
+        for (var e : want.entrySet()) {
+            BlockPos p = e.getKey();
+            if (!sl.isLoaded(p)) continue;
+            BlockState now = sl.getBlockState(p);
+            BlockState light = net.minecraft.world.level.block.Blocks.LIGHT.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.LightBlock.LEVEL, e.getValue());
+            if (now.isAir() || (litBlocks.contains(p) && now.is(net.minecraft.world.level.block.Blocks.LIGHT) && now != light)) {
+                sl.setBlock(p, light, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+                litBlocks.add(p);
+            }
+        }
+    }
+
+    /** Takes away a light block this car put down, if it is still there. */
+    private static void unlight(ServerLevel sl, BlockPos p) {
+        if (sl.isLoaded(p) && sl.getBlockState(p).is(net.minecraft.world.level.block.Blocks.LIGHT))
+            sl.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        // A car that is gone for good, or off to another dimension, takes its light with it. One merely
+        // unloaded keeps the list in its save and clears it when it comes back.
+        if (level() instanceof ServerLevel sl && reason != RemovalReason.UNLOADED_TO_CHUNK && reason != RemovalReason.UNLOADED_WITH_PLAYER) {
+            for (BlockPos p : litBlocks) unlight(sl, p);
+            for (BlockPos p : staleLights) unlight(sl, p);
+            litBlocks.clear();
+            staleLights.clear();
+        }
+        super.remove(reason);
     }
 
     // ---------------------------------------------------------------- train membership
@@ -598,6 +702,7 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
         if (whistleCooldown > 0) whistleCooldown--;
         if (structure.waterCapacity() > 0) waterTick(sl);
         if (structure.isLocomotive()) steamTick();
+        if (!structure.headlights.isEmpty() || !litBlocks.isEmpty() || !staleLights.isEmpty()) lightTick(sl);
         if (train != null) {
             register();
             headTick(sl);
@@ -1002,12 +1107,12 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
     public void driverAction(ServerPlayer player, int action) {
         if (structure.regulators == 0) return;
         boolean isDriver = isDriver(player);
-        if (action != ACTION_TOGGLE_AUTO && !isDriver) return;
+        if (action != ACTION_TOGGLE_AUTO && action != ACTION_LIGHTS && !isDriver) return;
         if (action == ACTION_OPEN_CAB) {
             openMenu(player);
             return;
         }
-        if (action == ACTION_TOGGLE_AUTO && player.distanceToSqr(this) > 24 * 24) return;
+        if ((action == ACTION_TOGGLE_AUTO || action == ACTION_LIGHTS) && player.distanceToSqr(this) > 24 * 24) return;
         TrainCar h = head();
         if (h == null || h.train == null) return;
         Train t = h.train;
@@ -1046,6 +1151,12 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
                 sl.playSound(null, getX(), getY() + 2, getZ(), SoundEvents.LEVER_CLICK, SoundSource.NEUTRAL, 0.6F, 0.8F);
                 player.displayClientMessage(Component.translatable(action == ACTION_SWITCH_LEFT
                         ? "message.ironhorse.switch_left" : "message.ironhorse.switch_right"), true);
+            }
+            case ACTION_LIGHTS -> {
+                boolean on = !lightsOn();
+                for (TrainCar c : resolvePresent(sl, t)) if (c != null) c.entityData.set(LIGHTS, on);
+                sl.playSound(null, getX(), getY(), getZ(), SoundEvents.LEVER_CLICK, SoundSource.NEUTRAL, 0.6F, on ? 0.7F : 0.6F);
+                player.displayClientMessage(Component.translatable(on ? "message.ironhorse.lights_on" : "message.ironhorse.lights_off"), true);
             }
             case ACTION_TOGGLE_AUTO -> {
                 t.auto = !t.auto;
