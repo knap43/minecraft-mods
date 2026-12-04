@@ -47,7 +47,7 @@ Villagers are drawn with the player model and a generated skin: body shape, skin
 
 The **character creator** opens the first time you join a world. It offers the same choices and shows them live on your character. **Keep my skin** keeps your usual Minecraft skin. You can reopen it any time with `/township appearance`. Everyone on a server sees each other's chosen looks.
 
-Villagers no longer make the vanilla "hrmm" sounds: their chatter, trade grunts and celebrations are silent, and when hurt or killed they sound like players. Workstation sounds are unchanged. They use their own version of the player model in which hair, hats and clothing are built into the head, body and limbs they cover, so animations, including those from other mods and packs, can never pull them apart. Players use the same model. As a result, the Skin Customisation toggles for the hat, jacket, sleeves and trouser legs no longer hide those layers, and player animation packs such as Fresh Moves no longer animate the player.
+Villagers no longer make the vanilla "hrmm" sounds: their chatter, trade grunts and celebrations are silent, and when hurt or killed they sound like players. Workstation sounds are unchanged. They use the ordinary player model, so player animation packs such as Fresh Moves (through Entity Model Features) animate villagers as well as players. Such packs move the limbs while the model is drawn, later than vanilla copies each limb's pose onto its outer layer, which used to leave hair, hats and clothing bobbing on their own. Township now makes each outer layer follow its limb right before it is drawn, for villagers and players alike.
 
 ### MCA skin packs
 

@@ -12,7 +12,7 @@
     "client.FrustumMixin",
     "client.GameRendererMixin",
     "client.LevelRendererMixin",
-    "client.LivingEntityRendererAccessor",
+    "client.PlayerModelMixin",
     "client.SodiumFaceCullingMixin"
   ],
   "injectors": {
