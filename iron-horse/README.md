@@ -71,7 +71,7 @@ A **Switch Stand** placed within 10 blocks of a junction works it: click to thro
 | Wheelset ×2 | 4 iron ingots around a stick |
 | Bogie | 3 iron ingots over 2 wheelsets |
 | Car Assembler | 7 iron ingots, redstone, crafting table |
-| Firebox | 5 iron ingots, furnace, 3 bricks |
+| Firebox | 5 iron ingots, furnace, 3 cobblestone |
 | Boiler | 8 copper ingots around a cauldron |
 | Water Tank ×2 | 6 iron ingots around a bucket |
 | Regulator | lever over iron ingot over any wooden slab |
