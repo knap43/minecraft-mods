@@ -86,12 +86,6 @@ A **Switch Stand** placed within 10 blocks of a junction works it: click to thro
 - Anything standing on the line gets hit. Creative players are spared.
 - Track a train is standing on can't be picked up or branched from.
 
-## Credits
-
-Switch stand model by [Quaternius](https://quaternius.com), released into the public domain (CC0 1.0) and shared on Poly Pizza: [Lever](https://poly.pizza/m/guR2QhKFLT)
-
-It was flattened to a single colour palette for the mod. CC0 asks for no credit; it's given anyway.
-
 ## Build & run (Arch)
 
 ```fish

@@ -34,7 +34,8 @@ public final class SwitchStandBlock extends HorizontalDirectionalBlock {
     public static final MapCodec<SwitchStandBlock> CODEC = simpleCodec(SwitchStandBlock::new);
     public static final BooleanProperty DIVERGING = BooleanProperty.create("diverging");
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-    private static final VoxelShape SHAPE = Block.box(4, 0, 4, 12, 15, 12);
+    private static final VoxelShape SHAPE = net.minecraft.world.phys.shapes.Shapes.or(Block.box(1, 0, 1, 15, 9, 15),
+            Block.box(6.5, 9, 6.5, 9.5, 23, 9.5), Block.box(2.5, 14.5, 2.5, 13.5, 21.5, 13.5));
 
     public SwitchStandBlock(Properties props) {
         super(props);
