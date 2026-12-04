@@ -84,7 +84,7 @@ A **Switch Stand** placed within 10 blocks of a junction works it: click to thro
 - Trains keep the chunks around them loaded while they run.
 - While you sit on a car you can't click blocks outside it; climb out first.
 - Cars are solid: walk on them and around inside them, and a moving car carries you along. Anyone seated rides through other cars' walls.
-- Put **Headlights** on a car facing ahead. The driver switches every headlight on the train with **L** (or the button in the cab screen); they glow, throw a beam and really light the line ahead, with invisible light that moves along with the train.
+- Put **Headlights** on a car: like a furnace, a headlight faces you as you place it, so put it on the front of the engine from in front. The driver switches every headlight on the train with **L** (or the button in the cab screen); they glow, throw a beam and really light the line ahead, with invisible light that moves along with the train.
 - Doors, trapdoors and fence gates on a car open and shut with a click (iron ones too: there's no redstone aboard), and ladders, vines and scaffolding on a car can be climbed.
 - Anything standing on the line gets hit. Creative players are spared.
 - Track a train is standing on can't be picked up or branched from.

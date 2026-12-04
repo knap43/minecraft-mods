@@ -121,7 +121,7 @@
   "message.ironhorse.at_controls": "За управлением: W/S — регулятор, A/D — стрелка, пробел — гудок, E — кабина, Shift — выйти.",
   "message.ironhorse.car_block": "Часть вагона. Чтобы разобрать, нажмите на его сборщик, пока вагон стоит.",
   "block.ironhorse.headlight": "Фара",
-  "block.ironhorse.headlight.tip": "Поставьте её на вагон лицом вперёд. Машинист включает фары поезда клавишей L, и они освещают путь впереди.",
+  "block.ironhorse.headlight.tip": "Она светит на того, кто её ставит, так что ставьте её на нос вагона, стоя перед ним. Машинист включает фары поезда клавишей L, и они освещают путь впереди.",
   "key.categories.ironhorse": "Iron Horse",
   "key.ironhorse.headlights": "Фары (за рулём)",
   "message.ironhorse.lights_on": "Фары включены",

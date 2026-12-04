@@ -14,7 +14,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * A lamp that faces the way it was placed looking. On a train, the driver switches it on; it glows, throws a
+ * A lamp that shines back at whoever placed it, like a furnace's front: {@code FACING} keeps the way they
+ * looked, and the lamp shines the opposite way ({@link #shines}). On a train, the driver switches it on; it glows, throws a
  * beam and lights the line ahead. {@link #LIT} is only how a car draws it while it shines.
  */
 public final class HeadlightBlock extends FacingBlock {
@@ -34,6 +35,11 @@ public final class HeadlightBlock extends FacingBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
         b.add(FACING, LIT);
+    }
+
+    /** The way a headlight in this state shines. */
+    public static Direction shines(BlockState state) {
+        return state.getValue(FACING).getOpposite();
     }
 
     @Override

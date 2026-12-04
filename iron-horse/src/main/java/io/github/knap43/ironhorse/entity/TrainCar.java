@@ -345,7 +345,7 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
         for (BlockPos cell : structure.headlights) {
             BlockState st = structure.blocks.get(cell);
             if (st == null) continue;
-            Direction d = st.getValue(io.github.knap43.ironhorse.block.HeadlightBlock.FACING);
+            Direction d = io.github.knap43.ironhorse.block.HeadlightBlock.shines(st);
             Vec3 local = new Vec3(d.getStepX(), 0, d.getStepZ());
             Vec3 dir = toWorld(local).subtract(position()).normalize();
             Vec3 lens = toWorld(structure.centre(cell).add(local.scale(0.45)).add(0, 0.1, 0));

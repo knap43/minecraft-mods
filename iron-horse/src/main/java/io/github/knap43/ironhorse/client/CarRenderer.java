@@ -175,7 +175,7 @@ public final class CarRenderer extends EntityRenderer<TrainCar> {
         for (BlockPos cell : s.headlights) {
             BlockState st = s.blocks.get(cell);
             if (st == null) continue;
-            Direction d = st.getValue(io.github.knap43.ironhorse.block.HeadlightBlock.FACING);
+            Direction d = io.github.knap43.ironhorse.block.HeadlightBlock.shines(st);
             pose.pushPose();
             Vec3 lens = s.centre(cell).add(d.getStepX() * 0.45, 0.06, d.getStepZ() * 0.45);
             pose.translate(lens.x, lens.y, lens.z);
