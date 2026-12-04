@@ -5,7 +5,6 @@ import com.mojang.logging.LogUtils;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
 import io.github.knap43.ironhorse.entity.CarStructure;
 import io.github.knap43.ironhorse.entity.Train;
 import io.github.knap43.ironhorse.entity.TrainCar;
@@ -168,10 +167,15 @@ public final class CarRenderer extends EntityRenderer<TrainCar> {
     /** How far a headlight's beam is drawn, and how wide it opens. */
     private static final double BEAM_LENGTH = 9, BEAM_START = 0.32, BEAM_END = 2.2;
 
-    /** A soft cone of light in front of each switched-on headlight. */
+    /**
+     * A soft cone of light in front of each switched-on headlight. It is drawn the way a beacon's beam is,
+     * see-through and shining in the dark, which shader packs know how to draw.
+     */
     private static void drawBeams(CarStructure s, PoseStack pose, MultiBufferSource buffers) {
         if (s.headlights.isEmpty()) return;
-        VertexConsumer vc = buffers.getBuffer(RenderType.lightning());
+        VertexConsumer vc = buffers.getBuffer(RenderType.beaconBeam(TextureAtlas.LOCATION_BLOCKS, true));
+        var white = Kit.sprite("white_concrete");
+        float u = (white.getU0() + white.getU1()) / 2, v = (white.getV0() + white.getV1()) / 2;
         for (BlockPos cell : s.headlights) {
             BlockState st = s.blocks.get(cell);
             if (st == null) continue;
@@ -181,24 +185,29 @@ public final class CarRenderer extends EntityRenderer<TrainCar> {
             pose.translate(lens.x, lens.y, lens.z);
             // Turn so that +z runs along the beam.
             pose.mulPose(Axis.YP.rotationDegrees(-d.toYRot()));
-            Matrix4f m = pose.last().pose();
+            PoseStack.Pose last = pose.last();
             double a = BEAM_START, b = BEAM_END, len = BEAM_LENGTH;
             double[][] near = {{-a, -a}, {a, -a}, {a, a}, {-a, a}};
             double[][] far = {{-b, -b * 0.6}, {b, -b * 0.6}, {b, b * 0.6}, {-b, b * 0.6}};
             for (int i = 0; i < 4; i++) {
                 int j = (i + 1) % 4;
-                beamQuad(vc, m, near[i], near[j], far[j], far[i], len);
-                beamQuad(vc, m, near[j], near[i], far[i], far[j], len);
+                beamQuad(vc, last, u, v, near[i], near[j], far[j], far[i], len);
+                beamQuad(vc, last, u, v, near[j], near[i], far[i], far[j], len);
             }
             pose.popPose();
         }
     }
 
-    private static void beamQuad(VertexConsumer vc, Matrix4f m, double[] n0, double[] n1, double[] f1, double[] f0, double len) {
-        vc.addVertex(m, (float) n0[0], (float) n0[1], 0).setColor(1F, 0.95F, 0.75F, 0.22F);
-        vc.addVertex(m, (float) n1[0], (float) n1[1], 0).setColor(1F, 0.95F, 0.75F, 0.22F);
-        vc.addVertex(m, (float) f1[0], (float) f1[1], (float) len).setColor(1F, 0.95F, 0.75F, 0F);
-        vc.addVertex(m, (float) f0[0], (float) f0[1], (float) len).setColor(1F, 0.95F, 0.75F, 0F);
+    private static void beamQuad(VertexConsumer vc, PoseStack.Pose p, float u, float v, double[] n0, double[] n1, double[] f1, double[] f0, double len) {
+        beamVertex(vc, p, u, v, n0[0], n0[1], 0, 0.22F);
+        beamVertex(vc, p, u, v, n1[0], n1[1], 0, 0.22F);
+        beamVertex(vc, p, u, v, f1[0], f1[1], len, 0F);
+        beamVertex(vc, p, u, v, f0[0], f0[1], len, 0F);
+    }
+
+    private static void beamVertex(VertexConsumer vc, PoseStack.Pose p, float u, float v, double x, double y, double z, float alpha) {
+        vc.addVertex(p, (float) x, (float) y, (float) z).setColor(1F, 0.95F, 0.75F, alpha).setUv(u, v)
+                .setLight(Kit.FULL_BRIGHT).setNormal(p, 0, 1, 0);
     }
 
     /** Height of the couplings above the rails: just under a floor built on the bogies. */
