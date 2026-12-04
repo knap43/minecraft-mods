@@ -1,21 +1,29 @@
 package io.github.knap43.ironhorse.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import io.github.knap43.ironhorse.IronHorse;
+import io.github.knap43.ironhorse.entity.CarKind;
 import io.github.knap43.ironhorse.entity.TrainCar;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 /**
- * Draws railway cars out of block textures. Model space: x to the car's left, y up from the rail tops,
+ * Draws railway cars from the imported models in {@link TrainModels}, or, should those fail to load, out of block textures. Model space: x to the car's left, y up from the rail tops,
  * z forwards, in blocks, centred on the car.
  */
 public final class CarRenderer extends EntityRenderer<TrainCar> {
+    private static final ResourceLocation PALETTE = IronHorse.id("block/train_palette");
+    /** Where the rails run, either side of the middle. */
+    private static final float RAIL_X = 1.0F;
     private static final int BLACK = 0x2A2A2E, RED = 0xB03A2E, BRASS = 0xFFFFFF, GREEN = 0x3E7A4A, CREAM = 0xF1E6C8;
 
     public CarRenderer(EntityRendererProvider.Context ctx) {
@@ -37,8 +45,16 @@ public final class CarRenderer extends EntityRenderer<TrainCar> {
         pose.mulPose(Axis.XP.rotationDegrees(-pitch));
         float hurt = car.hurtTime() - partial;
         if (hurt > 0) pose.mulPose(Axis.ZP.rotationDegrees(Mth.sin(hurt) * hurt * Math.min(10, car.damage()) / 40F));
-        Kit k = new Kit(pose, buffers.getBuffer(RenderType.entityCutout(TextureAtlas.LOCATION_BLOCKS)), light);
+        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutout(TextureAtlas.LOCATION_BLOCKS));
         float wheel = Mth.lerp(partial, car.prevWheel, car.wheel);
+        TrainModels.CarModel model = TrainModels.INSTANCE.get(car.kind);
+        if (model != null) {
+            drawModel(model, car.kind, pose, vc, light, wheel * (car.kind == CarKind.LOCOMOTIVE ? 0.8F : 0.5F));
+            pose.popPose();
+            super.render(car, entityYaw, partial, pose, buffers, light);
+            return;
+        }
+        Kit k = new Kit(pose, vc, light);
         switch (car.kind) {
             case LOCOMOTIVE -> locomotive(k, car, wheel);
             case TENDER -> tender(k, car, wheel);
@@ -47,6 +63,28 @@ public final class CarRenderer extends EntityRenderer<TrainCar> {
         }
         pose.popPose();
         super.render(car, entityYaw, partial, pose, buffers, light);
+    }
+
+    /**
+     * Draws an imported model, scaled to the car's length and at least its width, with each wheel turned
+     * by the distance travelled and set out onto the rails.
+     */
+    private static void drawModel(TrainModels.CarModel m, CarKind kind, PoseStack pose, VertexConsumer vc, int light, float travelled) {
+        TextureAtlasSprite palette = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(PALETTE);
+        float s = (float) kind.length / m.length();
+        float sx = Math.max(s, (float) kind.width / m.width());
+        pose.pushPose();
+        pose.scale(sx, s, s);
+        TrainModels.draw(m.body(), pose, vc, palette, light);
+        float spread = (RAIL_X - TrainModels.WHEEL_X * sx) / sx;
+        for (TrainModels.Wheel w : m.wheels()) {
+            pose.pushPose();
+            pose.translate(0, w.y(), w.z());
+            pose.mulPose(Axis.XP.rotation(travelled / (w.radius() * s)));
+            TrainModels.draw(w.mesh(), pose, vc, palette, light, spread);
+            pose.popPose();
+        }
+        pose.popPose();
     }
 
     private static void couplers(Kit k, double half) {

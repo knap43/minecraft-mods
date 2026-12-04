@@ -62,6 +62,19 @@ A **Switch Stand** placed within 10 blocks of a junction works it: click to thro
 - Anything standing on the line gets hit. Creative players are spared.
 - Track a train is standing on can't be picked up or branched from.
 
+## Credits
+
+Models by [Quaternius](https://quaternius.com), released into the public domain (CC0 1.0) and shared on Poly Pizza:
+
+- Steam locomotive: [Locomotive Front](https://poly.pizza/m/WY84FHug9s)
+- Tender: [Cargo Train Coal Container](https://poly.pizza/m/2gW0zqI9IY)
+- Passenger car: [Locomotive Passenger Carriage](https://poly.pizza/m/woQPFlzPHM)
+- Freight car: [Locomotive Wagon](https://poly.pizza/m/JCwr52pnuO)
+- Station: [Sign](https://poly.pizza/m/Kg1kxfrItG)
+- Switch stand: [Lever](https://poly.pizza/m/guR2QhKFLT)
+
+They were flattened to a single colour palette for the mod. CC0 asks for no credit; it's given anyway.
+
 ## Build & run (Arch)
 
 ```fish

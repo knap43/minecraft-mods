@@ -1,0 +1,56 @@
+{
+ "body": "locomotive_body",
+ "wheels": [
+  {
+   "mesh": "locomotive_wheel0",
+   "pos": [
+    0,
+    0.5444,
+    3.4777
+   ],
+   "radius": 0.5361
+  },
+  {
+   "mesh": "locomotive_wheel1",
+   "pos": [
+    0,
+    0.5444,
+    1.4222
+   ],
+   "radius": 0.5361
+  },
+  {
+   "mesh": "locomotive_wheel2",
+   "pos": [
+    0,
+    0.7789,
+    -0.2476
+   ],
+   "radius": 0.7789
+  },
+  {
+   "mesh": "locomotive_wheel3",
+   "pos": [
+    0,
+    0.7789,
+    -2.2728
+   ],
+   "radius": 0.7789
+  },
+  {
+   "mesh": "locomotive_wheel4",
+   "pos": [
+    0,
+    0.7789,
+    -4.298
+   ],
+   "radius": 0.7789
+  }
+ ],
+ "size": [
+  4.605,
+  5.756,
+  12.992
+ ],
+ "floor_probe": 0.0
+}
