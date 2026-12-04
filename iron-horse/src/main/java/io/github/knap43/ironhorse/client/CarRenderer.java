@@ -38,7 +38,10 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Draws a car as the blocks it was built from, turned and tilted with it. */
@@ -65,6 +68,7 @@ public final class CarRenderer extends EntityRenderer<TrainCar> {
         pose.mulPose(Axis.YP.rotationDegrees(-yaw));
         pose.mulPose(Axis.XP.rotationDegrees(-pitch));
         drawBlocks(car, s, pose, buffers, light, partial);
+        drawBogies(car, s, pose, buffers, light, partial);
         pose.popPose();
         super.render(car, entityYaw, partial, pose, buffers, light);
     }
@@ -78,6 +82,8 @@ public final class CarRenderer extends EntityRenderer<TrainCar> {
         for (Map.Entry<BlockPos, BlockState> e : s.blocks.entrySet()) {
             BlockPos p = e.getKey();
             BlockState st = e.getValue();
+            // Bogies are drawn by drawBogies, with wheels that turn.
+            if (CarStructure.isBogie(st)) continue;
             pose.pushPose();
             pose.translate(p.getX() - 0.5, p.getY() - Train.RAIL_TOP, p.getZ() - s.zMid - 0.5);
             if (st.getRenderShape() == RenderShape.MODEL) {
@@ -93,6 +99,59 @@ public final class CarRenderer extends EntityRenderer<TrainCar> {
             BlockEntity be = bes.get(p);
             if (be != null) drawBlockEntity(be, pose, buffers, light, partial);
             pose.popPose();
+        }
+    }
+
+    private static final double WHEEL_R = 0.35, AXLE = 0.28, CRANK = 0.17;
+
+    /**
+     * Each bogie as a frame on two axles whose round wheels stand on the rails and turn as the car rolls. On a
+     * locomotive, the wheels of every row of bogies standing end to end are driving wheels, joined on each side
+     * by a coupling rod that swings round with the cranks, the two sides a quarter turn apart.
+     */
+    private static void drawBogies(TrainCar car, CarStructure s, PoseStack pose, MultiBufferSource buffers, int light, float partial) {
+        List<BlockPos> bogies = new ArrayList<>();
+        for (Map.Entry<BlockPos, BlockState> e : s.blocks.entrySet()) if (CarStructure.isBogie(e.getValue())) bogies.add(e.getKey());
+        if (bogies.isEmpty()) return;
+        bogies.sort(Comparator.<BlockPos>comparingInt(BlockPos::getX).thenComparingInt(BlockPos::getY).thenComparingInt(BlockPos::getZ));
+        Kit k = new Kit(pose, buffers.getBuffer(RenderType.entityCutout(TextureAtlas.LOCATION_BLOCKS)), light);
+        double turn = Mth.lerp(partial, car.prevWheel, car.wheel) / WHEEL_R;
+        boolean driving = s.isLocomotive();
+        for (BlockPos b : bogies) {
+            double x = b.getX(), z = b.getZ() - s.zMid;
+            double rail = b.getY(), top = b.getY() + 1 - Train.RAIL_TOP;
+            // A plate to build on and a bolster across to the frames.
+            k.tex("polished_blackstone", 0xFFFFFF);
+            k.box(x - 0.5, top - 0.0625, z - 0.5, x + 0.5, top, z + 0.5);
+            k.box(x - 1.25, top - 0.16, z - 0.14, x + 1.25, top - 0.04, z + 0.14);
+            if (!driving) for (int side = -1; side <= 1; side += 2)
+                k.box(x + side * 1.13, rail + 0.2, z - 0.56, x + side * 1.25, rail + 0.42, z + 0.56);
+            for (double az : new double[]{z - AXLE, z + AXLE}) {
+                k.tex("iron_block", 0x777777);
+                k.box(x - 1.0, rail + WHEEL_R - 0.04, az - 0.04, x + 1.0, rail + WHEEL_R + 0.04, az + 0.04);
+                for (int side = -1; side <= 1; side += 2)
+                    k.wheel(x + side * 1.0, rail + WHEEL_R, az, WHEEL_R, 0.12, turn, "iron_block", 0x9A9A9A,
+                            driving ? "red_concrete" : "black_concrete", driving ? 0xB03A2E : 0x555555);
+            }
+        }
+        if (!driving) return;
+        // Coupling rods along each row of bogies standing end to end.
+        int start = 0;
+        for (int i = 1; i <= bogies.size(); i++) {
+            boolean breaks = i == bogies.size() || bogies.get(i).getX() != bogies.get(i - 1).getX()
+                    || bogies.get(i).getY() != bogies.get(i - 1).getY() || bogies.get(i).getZ() != bogies.get(i - 1).getZ() + 1;
+            if (!breaks) continue;
+            BlockPos first = bogies.get(start), last = bogies.get(i - 1);
+            double x = first.getX(), y = first.getY() + WHEEL_R;
+            double z0 = first.getZ() - s.zMid - AXLE, z1 = last.getZ() - s.zMid + AXLE;
+            k.tex("iron_block", 0xC8C8C8);
+            for (int side = -1; side <= 1; side += 2) {
+                double a = turn + (side > 0 ? Math.PI / 2 : 0);
+                double dy = CRANK * Math.sin(a), dz = -CRANK * Math.cos(a);
+                double rx = x + side * 1.11;
+                k.box(rx - 0.035, y + dy - 0.05, z0 + dz - 0.07, rx + 0.035, y + dy + 0.05, z1 + dz + 0.07);
+            }
+            start = i;
         }
     }
 

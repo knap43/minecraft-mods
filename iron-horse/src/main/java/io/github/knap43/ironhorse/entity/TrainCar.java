@@ -97,6 +97,8 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
 
     // Client-side smoothing and effects.
     public float prevYaw, curYaw, prevPitch, curPitch;
+    /** How far the wheels have rolled, in blocks, for turning them. */
+    public float prevWheel, wheel;
     private float yawDelta;
     private boolean posed;
     /** Whether the car has stood somewhere yet, so there is somewhere to carry riders from. */
@@ -1299,6 +1301,15 @@ public class TrainCar extends Entity implements IEntityWithComplexSpawn {
         if (carrying) carry(me, oldPos, oldYaw, oldPitch, true);
         Vec3 fwd = Vec3.directionFromRotation(0, curYaw);
         double moved = (getX() - xo) * fwd.x + (getY() - yo) * fwd.y + (getZ() - zo) * fwd.z;
+        prevWheel = wheel;
+        wheel += (float) moved;
+        // Keep the count small; a whole number of turns of the wheels changes nothing you can see.
+        float lap = (float) (2 * Math.PI * 0.35 * 1000);
+        if (Math.abs(wheel) > lap) {
+            float back = Math.signum(wheel) * lap;
+            wheel -= back;
+            prevWheel -= back;
+        }
         clackDist += Math.abs(moved);
         if (clackDist > 9 && Math.abs(moved) > 0.05) {
             clackDist = 0;
