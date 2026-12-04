@@ -44,6 +44,11 @@ public final class WorkContext {
     // walking
     @Nullable
     private BlockPos navTarget;
+    /** The goal the worker was last teleported towards, and whether no footing was found near it. */
+    private BlockPos teleportedFor;
+    private boolean noFooting;
+    /** How far a worker reaches once teleported to the nearest footing, e.g. over a pit or into the air. */
+    private static final double FAR_REACH = 9.0;
     private double bestDist;
     private int stuckTicks;
     private int repath;
@@ -109,7 +114,8 @@ public final class WorkContext {
     public boolean walkTo(BlockPos pos, double reach) {
         Vec3 centre = Vec3.atCenterOf(pos);
         double dist = villager.getEyePosition().distanceToSqr(centre);
-        if (dist <= reach * reach) {
+        double allowed = pos.equals(teleportedFor) ? Math.max(reach, FAR_REACH) : reach;
+        if (dist <= allowed * allowed) {
             if (navTarget != null) villager.getNavigation().stop();
             navTarget = null;
             stuckTicks = 0;
@@ -120,6 +126,7 @@ public final class WorkContext {
             bestDist = dist;
             stuckTicks = 0;
             repath = 0;
+            noFooting = false;
         }
         if (repath-- <= 0 || villager.getNavigation().isDone()) {
             repath = 40;
@@ -130,7 +137,10 @@ public final class WorkContext {
             bestDist = dist;
             stuckTicks = 0;
         } else if (++stuckTicks > 200) {
-            teleportNear(pos);
+            // The path led as close as it could and no closer: stand on the nearest footing and work
+            // from there at arm's length, rather than walking back down to the same dead end.
+            noFooting = !teleportNear(pos);
+            teleportedFor = pos.immutable();
             stuckTicks = 0;
             bestDist = Double.MAX_VALUE;
         }
@@ -149,12 +159,18 @@ public final class WorkContext {
      * Moves the worker to the standable spot nearest {@code target}, looking a little further out if
      * nothing is right beside it. If there is nowhere to stand near it at all, the worker stays put.
      */
-    public void teleportNear(BlockPos target) {
+    public boolean teleportNear(BlockPos target) {
         BlockPos best = nearestStandable(target, 2, 3, 2);
-        if (best == null) best = nearestStandable(target, 5, 6, 3);
-        if (best == null) return;
+        if (best == null) best = nearestStandable(target, 5, 6, 5);
+        if (best == null) return false;
         villager.getNavigation().stop();
         villager.teleportTo(best.getX() + 0.5, best.getY(), best.getZ() + 0.5);
+        return true;
+    }
+
+    /** True once the worker has tried to reach {@code pos} and found nowhere to stand within reach of it. */
+    public boolean noFooting(BlockPos pos) {
+        return noFooting && pos.equals(navTarget);
     }
 
     @Nullable

@@ -131,6 +131,13 @@ public final class ConstructionOrder {
         claims.put(pos, new Claim(who, now + CLAIM_TICKS));
     }
 
+    /** Nobody can reach {@code pos} yet: leave it for a minute, while the rest goes up around it. */
+    public void defer(BlockPos pos, long now) {
+        claims.put(pos.immutable(), new Claim(DEFERRED, now + 1200));
+    }
+
+    private static final UUID DEFERRED = new UUID(0, 1);
+
     public void release(BlockPos pos) {
         claims.remove(pos);
     }

@@ -239,7 +239,15 @@ final class BuilderJob implements JobBehavior {
             c.status("Building " + order.name());
         }
         order.claim(target, c.villager.getUUID(), c.now());
-        if (!c.walkTo(target, 4.5)) return;
+        if (!c.walkTo(target, 4.5)) {
+            if (c.noFooting(target)) {
+                order.defer(target, c.now());
+                target = null;
+                placing = null;
+                timer = 0;
+            }
+            return;
+        }
         c.lookAt(target);
         timer++;
         if (placing == null) {

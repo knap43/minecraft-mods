@@ -84,6 +84,14 @@ public final class WorkerAI {
             data.behavior = null;
             villager.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
             villager.getNavigation().stop();
+            // The villager's own mind was paused mid-thought while it worked: clear where it was
+            // walking and looking, and restart its routines so it takes up ordinary village life.
+            var brain = villager.getBrain();
+            brain.eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.WALK_TARGET);
+            brain.eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.LOOK_TARGET);
+            brain.eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.PATH);
+            brain.eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+            villager.refreshBrain(level);
         }
         return false;
     }
