@@ -67,6 +67,8 @@ public class TownHallBlockEntity extends BlockEntity {
     /** The latest count of villagers and beds in town. Not saved: counted afresh after loading. */
     private int townsfolk, beds;
     private long censusTime = Long.MIN_VALUE, lastArrival;
+    /** The day the owner was last told the workers are hungry. Not saved. */
+    private long hungerWarned = -1;
 
     public TownHallBlockEntity(BlockPos pos, BlockState state) {
         super(TownshipRegistry.TOWN_HALL_BE.get(), pos, state);
@@ -313,6 +315,16 @@ public class TownHallBlockEntity extends BlockEntity {
         }
         beds = count;
         townsfolk = level.getEntitiesOfClass(Villager.class, new AABB(hall).inflate(r, 64, r), v -> v.isAlive() && inTown(v.blockPosition())).size();
+    }
+
+    /** Tells the owner, once a day at most, that the workers have nothing to eat. */
+    public void warnHungry(ServerLevel level) {
+        long today = level.getDayTime() / 24000L;
+        if (hungerWarned == today) return;
+        hungerWarned = today;
+        if (owner != null && level.getServer().getPlayerList().getPlayer(owner) instanceof ServerPlayer player) {
+            player.sendSystemMessage(Component.translatable("message.township.hungry"));
+        }
     }
 
     /** A villager comes to live in the town, arriving beside the hall. */

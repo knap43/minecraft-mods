@@ -63,6 +63,7 @@
   "screen.township.done": "Done",
 
   "message.township.not_yours": "This town belongs to %s",
+  "message.township.hungry": "Your workers have nothing to eat and will not work. Put some food in the town's chests.",
   "message.township.newcomer": "A newcomer has come to live in your town (%s townsfolk, %s beds).",
   "message.township.free_settlement": "%s is a free %s and answers to no one",
   "settlement.township.hamlet": "hamlet",

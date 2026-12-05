@@ -61,6 +61,22 @@ public final class WorkerAI {
             return true;
         }
 
+        // A worker eats once a day before it starts, and will not work on an empty stomach.
+        long today = level.getDayTime() / 24000L;
+        if (data.fedDay != today) {
+            if (level.getGameTime() >= data.nextMealTry) {
+                if (Meals.eat(villager, data, level, town)) data.fedDay = today;
+                else {
+                    data.nextMealTry = level.getGameTime() + 100;
+                    town.warnHungry(level);
+                }
+            }
+            if (data.fedDay != today) {
+                data.status = "Hungry: no food in storage";
+                return release(villager, data, level);
+            }
+        }
+
         if (!data.controlling) {
             data.controlling = true;
             villager.getBrain().stopAll(level, villager);

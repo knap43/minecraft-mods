@@ -18,6 +18,8 @@ public final class WorkerData implements INBTSerializable<CompoundTag> {
     /** The villager's own profession, level, experience and trades, set aside while it is hired. */
     @Nullable
     CompoundTag heldProfession;
+    /** The day (counted from the world's first dawn) the worker last ate; it will not work unfed. */
+    long fedDay = -1;
 
     // Not saved: rebuilt as the worker goes about its day.
     public String status = "Getting ready";
@@ -29,6 +31,8 @@ public final class WorkerData implements INBTSerializable<CompoundTag> {
     @Nullable
     WorkContext context;
     long dangerUntil;
+    /** When a hungry worker next looks for food. */
+    long nextMealTry;
     /** The outfit last told to watching clients, or null if none was sent yet. */
     @Nullable
     String sentOutfit;
@@ -45,6 +49,7 @@ public final class WorkerData implements INBTSerializable<CompoundTag> {
         tag.putInt("site", site);
         tag.put("inventory", inventory.serializeNBT(provider));
         if (heldProfession != null) tag.put("held_profession", heldProfession);
+        tag.putLong("fed_day", fedDay);
         return tag;
     }
 
@@ -59,5 +64,6 @@ public final class WorkerData implements INBTSerializable<CompoundTag> {
         site = tag.contains("site") ? tag.getInt("site") : -1;
         inventory.deserializeNBT(provider, tag.getCompound("inventory"));
         heldProfession = tag.contains("held_profession") ? tag.getCompound("held_profession") : null;
+        fedDay = tag.contains("fed_day") ? tag.getLong("fed_day") : -1;
     }
 }
