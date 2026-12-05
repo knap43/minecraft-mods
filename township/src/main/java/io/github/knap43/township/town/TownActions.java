@@ -35,7 +35,7 @@ public final class TownActions {
     /** Actions 7 and 8 handed out the retired survey rod and construction plans. */
     public static final int REFRESH = 0, HIRE = 1, DISMISS = 2, SET_JOB = 3, SET_SITE = 4, CREATE_SITE = 5,
             DELETE_SITE = 6, CANCEL_ORDER = 9, PLACE_ORDER = 10,
-            RENAME = 11;
+            RENAME = 11, PLAN_RAILWAY = 12;
 
     /** Positions travel as text in a {@link TownAction}: "x y z" groups separated by spaces. */
     public static String encode(BlockPos... positions) {
@@ -167,6 +167,7 @@ public final class TownActions {
             case PLACE_ORDER -> placeOrder(player, hall, a);
             case CANCEL_ORDER -> hall.removeOrder(a.arg());
             case RENAME -> hall.rename(a.text());
+            case PLAN_RAILWAY -> planRailway(player, level, hall, a.text());
             default -> {
             }
         }
@@ -174,6 +175,32 @@ public final class TownActions {
     }
 
     /** Text: the blueprint id, then the origin, then the rotation's index, separated by spaces. */
+    /** Surveys a railway to the town whose hall stands at {@code text} ("x y z"), and orders it built. */
+    private static void planRailway(ServerPlayer player, ServerLevel level, TownHallBlockEntity hall, String text) {
+        if (!io.github.knap43.township.railway.Railways.available()) return;
+        BlockPos[] at = decode(text, 1);
+        if (at == null) return;
+        BlockPos dest = at[0];
+        TownIndex.Entry town = null;
+        for (TownIndex.Entry e : TownIndex.get(level.getServer()).entries()) {
+            if (e.dimension().equals(level.dimension().location()) && e.hall().equals(dest)) town = e;
+        }
+        if (town == null || dest.equals(hall.getBlockPos())) return;
+        String name = town.name().isEmpty() ? town.ownerName() : town.name();
+        if (Math.sqrt(dest.distSqr(hall.getBlockPos())) > io.github.knap43.township.railway.Railways.MAX_DISTANCE) {
+            player.sendSystemMessage(Component.translatable("message.township.railway_too_far", name,
+                    io.github.knap43.township.railway.Railways.MAX_DISTANCE));
+            return;
+        }
+        for (ConstructionOrder o : hall.orders()) {
+            if (o instanceof io.github.knap43.township.railway.RailwayOrder r && r.destination.equals(dest)) {
+                player.sendSystemMessage(Component.translatable("message.township.railway_already", name));
+                return;
+            }
+        }
+        io.github.knap43.township.railway.Railways.survey(player, level, hall, town);
+    }
+
     private static void placeOrder(ServerPlayer player, TownHallBlockEntity hall, TownAction a) {
         String[] parts = a.text().split(" ", 2);
         Blueprint blueprint = Blueprints.all().get(parts[0]);
@@ -268,7 +295,7 @@ public final class TownActions {
             boolean pooled = o.wood() == null;
             Map<Item, Integer> lack = recipes.shortfall(o.remainingCost(level), stock, pooled);
             String status = lack.isEmpty() ? "Materials in stock" : "Short of " + Crafting.describe(lack, pooled, 3);
-            orders.add(new TownSnapshot.OrderRow(o.id, o.blueprintId, o.progress(level), status, o.origin, o.rotation.ordinal()));
+            orders.add(new TownSnapshot.OrderRow(o.id, o.label(), o.progress(level), status, o.origin, o.rotation.ordinal()));
         }
 
         List<TownSnapshot.StockRow> stockRows = new ArrayList<>();

@@ -3,6 +3,8 @@ package io.github.knap43.township.worker;
 import io.github.knap43.township.blueprint.Blueprint;
 import io.github.knap43.township.crafting.Crafting;
 import io.github.knap43.township.crafting.Woods;
+import io.github.knap43.township.railway.RailwayOrder;
+import io.github.knap43.township.railway.Railways;
 import io.github.knap43.township.town.ConstructionOrder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -63,10 +65,12 @@ final class BuilderJob implements JobBehavior {
             order = null;
             return;
         }
+        RailwayOrder rail = order instanceof RailwayOrder r ? r : null;
         if (target != null) {
             work(c);
             return;
         }
+        if (rail != null && railway(c, rail)) return;
         if (order.needsWood()) {
             String wood = Woods.pick(holdings(c, c.town.stock(c.level)));
             if (wood != null) {
@@ -97,6 +101,11 @@ final class BuilderJob implements JobBehavior {
 
         if (order.isComplete(c.level)) {
             finish(c);
+            return;
+        }
+        // Materials are fetched at home: from out along the line, walk back down it first.
+        if (rail != null && travel(c, rail, c.town.getBlockPos())) {
+            c.status("Heading home for materials for " + order.name());
             return;
         }
         Map<Item, Integer> remaining = order.remainingCost(c.level);
@@ -211,17 +220,64 @@ final class BuilderJob implements JobBehavior {
     private boolean needed(ItemStack s) {
         if (order == null) return false;
         if (crafting != null && crafting.uses.containsKey(s.getItem())) return true;
-        for (Blueprint.Placement p : order.placements()) {
-            if (Blueprint.costOf(p.state()) == s.getItem()) return true;
+        return order.uses(s.getItem());
+    }
+
+    /**
+     * The railway's own steps: making for the railhead while it lies out of reach, and laying the
+     * track once a stretch's ground is ready and the track is in hand.
+     *
+     * @return true while busy with them
+     */
+    private boolean railway(WorkContext c, RailwayOrder rail) {
+        if (rail.isComplete(c.level)) {
+            finish(c);
+            return true;
         }
-        return false;
+        if (!rail.prepare(c.level)) {
+            c.status("Walking to the railhead of the " + order.name().toLowerCase(java.util.Locale.ROOT));
+            if (!travel(c, rail, rail.workSite())) c.walkTo(rail.workSite(), 4.0);
+            return true;
+        }
+        if (!rail.groundReady(c.level)) return false;
+        Item track = Railways.trackItem();
+        int need = rail.pieceTrack();
+        if (c.count(st -> st.is(track)) < need) return false;
+        BlockPos at = rail.workSite();
+        c.status("Laying track for the " + order.name().toLowerCase(java.util.Locale.ROOT));
+        c.hold(new ItemStack(track));
+        if (travel(c, rail, at) || !c.walkTo(at, 5.0)) return true;
+        c.lookAt(at);
+        if (++timer % 5 == 0) c.swing();
+        if (timer < 40) return true;
+        timer = 0;
+        c.take(st -> st.is(track), need);
+        rail.layPiece(c.level);
+        c.town.setChanged();
+        c.level.playSound(null, at, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.4F, 1.6F);
+        return true;
+    }
+
+    /**
+     * Walks a stretch along the railway towards {@code dest}, if it is far off.
+     *
+     * @return true while still on the way
+     */
+    private static boolean travel(WorkContext c, RailwayOrder rail, BlockPos dest) {
+        BlockPos here = c.villager.blockPosition();
+        if (here.distSqr(dest) < 40 * 40) return false;
+        BlockPos step = rail.stepToward(here, dest);
+        if (step == null) return false;
+        c.walkTo(step, 3.0);
+        return true;
     }
 
     private void work(WorkContext c) {
         BlockState world = c.level.getBlockState(target);
+        Blueprint.Placement planned = placing != null ? placing : targetPlacement();
         boolean stillNeeded = placing == null
-                ? ConstructionOrder.needsClear(world, targetState())
-                : ConstructionOrder.needsPlace(world, placing.state()) && !ConstructionOrder.needsClear(world, placing.state());
+                ? order.mustClear(c.level, world, planned) && !order.leaveAlone(c.level, target, world)
+                : order.mustPlace(c.level, world, placing) && !order.mustClear(c.level, world, placing);
         if (!stillNeeded) {
             done();
             return;
@@ -230,7 +286,7 @@ final class BuilderJob implements JobBehavior {
             c.hold(Job.BUILDER.tool());
             c.status("Clearing the site for " + order.name());
         } else {
-            Item cost = Blueprint.costOf(placing.state());
+            Item cost = order.material(c.level, placing, c::has);
             if (cost != Items.AIR && !c.has(cost)) {
                 done();
                 return;
@@ -239,6 +295,7 @@ final class BuilderJob implements JobBehavior {
             c.status("Building " + order.name());
         }
         order.claim(target, c.villager.getUUID(), c.now());
+        if (order instanceof RailwayOrder rail && travel(c, rail, target)) return;
         if (!c.walkTo(target, 4.5)) {
             if (c.noFooting(target)) {
                 order.defer(target, c.now());
@@ -255,17 +312,20 @@ final class BuilderJob implements JobBehavior {
             if (timer % 6 == 0) c.swing();
             c.cracks(target, Math.min(9, timer * 10 / total));
             if (timer >= total) {
-                c.breakBlock(target, BREAKER, true);
+                // Out on a railway, only what the work can use is carried; the rest is left where it fell.
+                if (order instanceof RailwayOrder) c.breakBlock(target, BREAKER, true, st -> order.uses(st.getItem()));
+                else c.breakBlock(target, BREAKER, true);
                 done();
             }
         } else if (timer >= 6) {
-            Item cost = Blueprint.costOf(placing.state());
+            Item cost = order.material(c.level, placing, c::has);
             if (cost != Items.AIR) {
                 c.take(s -> s.is(cost), 1);
                 if (cost == Items.WATER_BUCKET || cost == Items.LAVA_BUCKET) c.give(new ItemStack(Items.BUCKET));
             }
-            ConstructionOrder.place(c.level, placing);
-            var sound = placing.state().getSoundType(c.level, target, c.villager);
+            Blueprint.Placement made = new Blueprint.Placement(placing.pos(), order.stateFor(placing, cost), placing.late(), placing.companion());
+            ConstructionOrder.place(c.level, made);
+            var sound = made.state().getSoundType(c.level, target, c.villager);
             c.level.playSound(null, target, sound.getPlaceSound(), net.minecraft.sounds.SoundSource.BLOCKS,
                     (sound.getVolume() + 1) / 2F, sound.getPitch() * 0.8F);
             c.swing();
@@ -273,9 +333,9 @@ final class BuilderJob implements JobBehavior {
         }
     }
 
-    private BlockState targetState() {
-        for (Blueprint.Placement p : order.placements()) if (p.pos().equals(target)) return p.state();
-        return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+    private Blueprint.Placement targetPlacement() {
+        for (Blueprint.Placement p : order.placements()) if (p.pos().equals(target)) return p;
+        return new Blueprint.Placement(target, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), false, false);
     }
 
     private void done() {
@@ -286,15 +346,12 @@ final class BuilderJob implements JobBehavior {
     }
 
     private void finish(WorkContext c) {
-        String name = order.name();
+        Component message = order.finishedMessage(io.github.knap43.township.appearance.Names.of(c.villager.getUUID()));
         c.town.removeOrder(order.id);
         order = null;
         if (c.town.owner() != null) {
             ServerPlayer owner = c.level.getServer().getPlayerList().getPlayer(c.town.owner());
-            if (owner != null) {
-                owner.sendSystemMessage(Component.translatable("message.township.built", name,
-                        io.github.knap43.township.appearance.Names.of(c.villager.getUUID())));
-            }
+            if (owner != null) owner.sendSystemMessage(message);
         }
     }
 

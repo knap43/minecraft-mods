@@ -69,6 +69,21 @@ Cottage, Storehouse, Farm Plot, Well, Animal Pen, Watchtower, Lamp Post, Road, S
 
 They live in `src/main/resources/township/blueprints/` as plain JSON: a palette of characters mapped to block states, and layers from bottom to top, written as rows from north to south. A space means "leave as it is" and a dot means "must be air"; the front faces south. Two optional fields: `"ground": n` puts the bottom `n` layers below the clicked block, for piers or foundations, and `"anchor": "front"` starts the blueprint at the clicked block, reaching away from the player, instead of centring it there. To add one, drop a file in and list it in `index.json`.
 
+## Railways
+
+With Iron Horse installed, a town can have a railway built to any other town within 2048 blocks, free settlements and other players' towns included. Open **Railways** at the bottom of the hall's Construction tab, where the towns are listed nearest first, and press **Lay** beside one. The hall surveys a route in a few seconds and tells you how long the line is and how much Railway Track it takes, then puts it on the construction list like any other order, so your builders take it up in turn.
+
+**The route** runs from the edge of your town to the edge of the other, clear of every town on the way. It winds round hills rather than over them, climbs no steeper than 1 in 20, and crosses rivers and lakes only where it must, all in the long, even curves trains like.
+
+**The work** goes a stretch of about 32 blocks at a time, outwards from your town. On each stretch the builders shape the ground first:
+- they cut a way 7 blocks wide and 6 high through rises and woods;
+- they bank up hollows up to 5 blocks deep with earth or stone, whichever the town has most of (dirt, cobblestone, cobbled deepslate, stone, andesite, diorite, granite, tuff, coarse dirt, netherrack or mud);
+- they carry the line over water and deeper dips on a timber trestle: a plank deck on log legs every 8 blocks, in the wood the stockpile holds most of.
+
+Then they lay the stretch's track, joined to the last, and move on. The track is Iron Horse's own, the same as the Track Layer lays: you can drive on it, branch off it and pick it up as usual. The builders make the track themselves from iron ingots and wooden slabs when the stockpile has none, take enough along for a few stretches at a time, and walk back down the line to town for more.
+
+They cut only through land as nature made it, such as earth, rock, sand, snow, trees and plants, and leave anything someone built where it stands. What they dig up that the work can use, they keep for the banks; the rest is left where it falls. The railhead, and the builders out along the line, stay loaded while the town is, so the work goes on while you are in town; it pauses when you leave and carries on when you are back. The line ends at the edge of each town: lay the last stretch to your station with the Track Layer.
+
 ## Looks
 
 Villagers are drawn with the player model and a generated skin: body shape, skin tone, hair style and colour, eye colour, facial hair and clothes. Each villager's look and name come from its UUID, so every client sees the same person without any syncing. Their profession decides their working clothes, such as the librarian's red robe, the butcher's white apron or the farmer's tunic. Hired villagers dress for their Township job instead: builders like masons, woodcutters like fletchers, miners like toolsmiths, farmers like farmers, herders like shepherds and fishers like fishermen. Workers still waiting for a job wear everyday clothes.
@@ -97,3 +112,5 @@ sudo pacman -S --needed jdk21-openjdk
 ```
 
 Drop the jar into `~/.minecraft/mods` of a NeoForge 1.21.1 profile. The mod is needed on both the server and the client.
+
+Building needs Iron Horse built first (`../iron-horse/build/libs/ironhorse-1.0.0.jar`), for the railways; Township runs without Iron Horse installed.

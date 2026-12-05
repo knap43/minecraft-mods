@@ -30,7 +30,7 @@ import java.util.function.Predicate;
 import org.jetbrains.annotations.Nullable;
 
 /** A blueprint placed in the world, waiting for builders. */
-public final class ConstructionOrder {
+public class ConstructionOrder {
     private static final long CLAIM_TICKS = 400;
 
     private record Claim(UUID who, long until) {
@@ -142,6 +142,53 @@ public final class ConstructionOrder {
         claims.remove(pos);
     }
 
+    /** Whether the builders must leave whatever stands at {@code pos} alone. */
+    public boolean leaveAlone(ServerLevel level, BlockPos pos, BlockState world) {
+        return obstructed(level, pos, world);
+    }
+
+    /** Whether what stands at {@code p} must be knocked out first. */
+    public boolean mustClear(ServerLevel level, BlockState world, Blueprint.Placement p) {
+        return needsClear(world, p.state());
+    }
+
+    /** Whether {@code p} is still to be put in place. */
+    public boolean mustPlace(ServerLevel level, BlockState world, Blueprint.Placement p) {
+        return needsPlace(world, p.state());
+    }
+
+    /** What putting {@code p} in place costs. */
+    public Item costOf(ServerLevel level, Blueprint.Placement p) {
+        return Blueprint.costOf(p.state());
+    }
+
+    /** What a builder holding the items {@code has} accepts puts {@code p} in place with. */
+    public Item material(ServerLevel level, Blueprint.Placement p, Predicate<Item> has) {
+        return costOf(level, p);
+    }
+
+    /** The block {@code p} becomes when put in place with {@code material}. */
+    public BlockState stateFor(Blueprint.Placement p, Item material) {
+        return p.state();
+    }
+
+    /** Whether a builder carrying {@code item} should keep it for this order. */
+    public boolean uses(Item item) {
+        List<Blueprint.Placement> list = placements();
+        if (list != null) for (Blueprint.Placement p : list) if (Blueprint.costOf(p.state()) == item) return true;
+        return false;
+    }
+
+    /** A label for the order, sent to the town hall screen in place of a blueprint id. */
+    public String label() {
+        return blueprintId;
+    }
+
+    /** Called when a builder has finished the order, before it is removed. */
+    public net.minecraft.network.chat.Component finishedMessage(String builder) {
+        return net.minecraft.network.chat.Component.translatable("message.township.built", name(), builder);
+    }
+
     /** The next block to knock out, top-down. */
     public BlockPos nextClear(ServerLevel level, UUID who, long now) {
         List<Blueprint.Placement> list = placements();
@@ -151,7 +198,7 @@ public final class ConstructionOrder {
         for (Blueprint.Placement p : list) {
             if (p.pos().getY() <= bestY) continue;
             BlockState world = level.getBlockState(p.pos());
-            if (needsClear(world, p.state()) && !obstructed(level, p.pos(), world) && free(p.pos(), who, now)) {
+            if (mustClear(level, world, p) && !leaveAlone(level, p.pos(), world) && free(p.pos(), who, now)) {
                 best = p.pos();
                 bestY = p.pos().getY();
             }
@@ -166,14 +213,20 @@ public final class ConstructionOrder {
         for (Blueprint.Placement p : list) {
             if (p.companion()) continue;
             BlockState world = level.getBlockState(p.pos());
-            if (!needsPlace(world, p.state()) || needsClear(world, p.state())) continue;
+            if (!mustPlace(level, world, p) || mustClear(level, world, p)) continue;
             if (!free(p.pos(), who, now)) continue;
             // Wooden parts wait until the building's wood is settled, so it stays all one wood.
             if (wood == null && isWooden(p.state())) continue;
-            Item cost = Blueprint.costOf(p.state());
+            if (!placeable(level, p)) continue;
+            Item cost = costOf(level, p);
             if (cost == Items.AIR || affordable.test(cost)) return p;
         }
         return null;
+    }
+
+    /** Whether {@code p} can go in now, as far as what is around it goes. */
+    protected boolean placeable(ServerLevel level, Blueprint.Placement p) {
+        return true;
     }
 
     /** Materials still to be spent. */
@@ -184,9 +237,9 @@ public final class ConstructionOrder {
         for (Blueprint.Placement p : list) {
             if (p.companion()) continue;
             BlockState world = level.getBlockState(p.pos());
-            if (!needsPlace(world, p.state())) continue;
-            if (!world.canBeReplaced() && obstructed(level, p.pos(), world)) continue;
-            Item cost = Blueprint.costOf(p.state());
+            if (!mustPlace(level, world, p)) continue;
+            if (!world.canBeReplaced() && leaveAlone(level, p.pos(), world)) continue;
+            Item cost = costOf(level, p);
             if (cost != Items.AIR) out.merge(cost, 1, Integer::sum);
         }
         return out;
@@ -198,9 +251,9 @@ public final class ConstructionOrder {
         if (list == null) return true;
         for (Blueprint.Placement p : list) {
             BlockState world = level.getBlockState(p.pos());
-            if (obstructed(level, p.pos(), world) && !world.canBeReplaced()) continue;
-            if (needsClear(world, p.state())) return false;
-            if (!p.companion() && needsPlace(world, p.state())) return false;
+            if (leaveAlone(level, p.pos(), world) && !world.canBeReplaced()) continue;
+            if (mustClear(level, world, p)) return false;
+            if (!p.companion() && mustPlace(level, world, p)) return false;
         }
         return true;
     }
@@ -212,7 +265,7 @@ public final class ConstructionOrder {
         int done = 0;
         for (Blueprint.Placement p : list) {
             BlockState world = level.getBlockState(p.pos());
-            if (!needsClear(world, p.state()) && !needsPlace(world, p.state())) done++;
+            if (!mustClear(level, world, p) && !mustPlace(level, world, p)) done++;
         }
         return done * 100 / list.size();
     }
@@ -240,7 +293,7 @@ public final class ConstructionOrder {
         }
     }
 
-    CompoundTag save() {
+    public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
         tag.putInt("id", id);
         tag.putString("blueprint", blueprintId);
@@ -250,7 +303,11 @@ public final class ConstructionOrder {
         return tag;
     }
 
+    @Nullable
     static ConstructionOrder load(CompoundTag tag) {
+        if (tag.getString("kind").equals("railway")) {
+            return io.github.knap43.township.railway.Railways.available() ? io.github.knap43.township.railway.RailwayOrder.load(tag) : null;
+        }
         Rotation rot;
         try {
             rot = Rotation.valueOf(tag.getString("rotation"));

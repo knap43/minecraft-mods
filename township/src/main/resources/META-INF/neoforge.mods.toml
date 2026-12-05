@@ -33,3 +33,10 @@ type = "required"
 versionRange = "[1.21.1,1.21.2)"
 ordering = "NONE"
 side = "BOTH"
+
+[[dependencies.township]]
+modId = "ironhorse"
+type = "optional"
+versionRange = "[1.0.0,)"
+ordering = "NONE"
+side = "BOTH"

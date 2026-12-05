@@ -48,10 +48,48 @@ public class TownHallScreen extends Screen {
     private final Map<Blueprint, String> searchText = new java.util.HashMap<>();
 
     /** One line of the construction list: a heading, an order, or a catalogue entry. */
-    private record ConstructionRow(String heading, TownSnapshot.OrderRow order, Blueprint blueprint, String group, int count) {
+    private record ConstructionRow(String heading, TownSnapshot.OrderRow order, Blueprint blueprint, String group, int count,
+                                   io.github.knap43.township.town.TownIndex.Entry town) {
         ConstructionRow(String heading, TownSnapshot.OrderRow order, Blueprint blueprint) {
-            this(heading, order, blueprint, null, 0);
+            this(heading, order, blueprint, null, 0, null);
         }
+
+        ConstructionRow(String group, int count) {
+            this(null, null, null, group, count, null);
+        }
+
+        ConstructionRow(io.github.knap43.township.town.TownIndex.Entry town) {
+            this(null, null, null, null, 0, town);
+        }
+    }
+
+    /** What an order is called on screen: its blueprint's name, or for a railway, where it goes. */
+    private static String orderName(TownSnapshot.OrderRow o) {
+        if (o.blueprint().startsWith("railway:")) {
+            return Component.translatable("screen.township.railway_to", o.blueprint().substring("railway:".length())).getString();
+        }
+        Blueprint b = Blueprints.get(o.blueprint());
+        return b == null ? o.blueprint() : b.name;
+    }
+
+    /** Towns a railway could run to from here, nearest first, if Iron Horse is installed. */
+    private List<io.github.knap43.township.town.TownIndex.Entry> railwayDestinations() {
+        if (!net.neoforged.fml.ModList.get().isLoaded("ironhorse") || minecraft == null || minecraft.level == null) return List.of();
+        ResourceLocation dim = minecraft.level.dimension().location();
+        BlockPos here = snap.hall();
+        int max = io.github.knap43.township.railway.Railways.MAX_DISTANCE;
+        List<io.github.knap43.township.town.TownIndex.Entry> out = new ArrayList<>();
+        for (io.github.knap43.township.town.TownIndex.Entry e : ClientTowns.all()) {
+            if (!e.dimension().equals(dim) || e.hall().equals(here) || e.hall().distSqr(here) > (double) max * max) continue;
+            if (!query.isBlank() && !townLabel(e).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT).trim())) continue;
+            out.add(e);
+        }
+        out.sort(java.util.Comparator.comparingDouble(e -> e.hall().distSqr(here)));
+        return out;
+    }
+
+    private static String townLabel(io.github.knap43.township.town.TownIndex.Entry e) {
+        return e.name().isEmpty() ? e.ownerName() : e.name();
     }
 
     /** Catalogue groups the player has opened; kept for the session. */
@@ -280,8 +318,15 @@ public class TownHallScreen extends Screen {
         }
         boolean searching = !query.isBlank();
         for (java.util.Map.Entry<String, List<Blueprint>> g : groups.entrySet()) {
-            rows.add(new ConstructionRow(null, null, null, g.getKey(), g.getValue().size()));
+            rows.add(new ConstructionRow(g.getKey(), g.getValue().size()));
             if (searching || OPEN_GROUPS.contains(g.getKey())) for (Blueprint b : g.getValue()) rows.add(new ConstructionRow(null, null, b));
+        }
+        // Railways to other towns, under a heading of their own.
+        List<io.github.knap43.township.town.TownIndex.Entry> towns = railwayDestinations();
+        if (!towns.isEmpty()) {
+            String railways = Component.translatable("screen.township.railways").getString();
+            rows.add(new ConstructionRow(railways, towns.size()));
+            if (searching || OPEN_GROUPS.contains(railways)) for (var t : towns) rows.add(new ConstructionRow(t));
         }
         if (rows.size() == before) rows.add(new ConstructionRow("screen.township.no_match", null, null));
         return rows;
@@ -317,6 +362,10 @@ public class TownHallScreen extends Screen {
             if (r.order != null) {
                 addRenderableWidget(Button.builder(Component.translatable("screen.township.cancel"),
                         b -> send(TownActions.CANCEL_ORDER, r.order.id())).bounds(left + W - 62, y, 54, 20).build());
+            } else if (r.town != null) {
+                addRenderableWidget(Button.builder(Component.translatable("screen.township.lay_railway"),
+                        b -> send(TownActions.PLAN_RAILWAY, TownAction.NONE, 0, TownActions.encode(r.town.hall())))
+                        .bounds(left + W - 62, y, 54, 20).build());
             } else if (r.blueprint != null) {
                 addRenderableWidget(Button.builder(Component.translatable("screen.township.place"),
                         b -> {
@@ -417,13 +466,21 @@ public class TownHallScreen extends Screen {
                 }
                 g.drawString(font, (open ? "▾ " : "▸ ") + r.group + "  (" + r.count + ")", left + 12, y + 7, 0xFFE8C880);
             } else if (r.order != null) {
-                Blueprint b = Blueprints.get(r.order.blueprint());
                 int barW = 90, barX = left + W - 66 - 34 - barW;
-                g.drawString(font, fit(b == null ? r.order.blueprint() : b.name, barX - left - 18), left + 12, y + 1, 0xFFFFFFFF);
+                g.drawString(font, fit(orderName(r.order), barX - left - 18), left + 12, y + 1, 0xFFFFFFFF);
                 g.fill(barX, y + 3, barX + barW, y + 8, 0xFF3A3028);
                 g.fill(barX, y + 3, barX + barW * r.order.progress() / 100, y + 8, 0xFF7FB04A);
                 g.drawString(font, r.order.progress() + "%", barX + barW + 4, y + 1, 0xFFC0C0C0);
                 g.drawString(font, fit(r.order.status(), W - 90), left + 12, y + 11, 0xFF9A9080);
+            } else if (r.town != null) {
+                var t = r.town;
+                int blocks = (int) Math.round(Math.sqrt(t.hall().distSqr(snap.hall())));
+                Component kind = Component.translatable("settlement.township."
+                        + io.github.knap43.township.settlement.SettlementTier.byIndex(Math.max(0, t.tier())).label);
+                String who = t.free() ? Component.translatable("screen.township.railway_free", kind).getString() : t.ownerName();
+                g.drawString(font, fit(townLabel(t), W - 90), left + 12, y + 1, 0xFFFFFFFF);
+                g.drawString(font, fit(Component.translatable("screen.township.railway_distance", blocks, who).getString(), W - 90),
+                        left + 12, y + 11, 0xFF9A9080);
             } else if (r.blueprint != null) {
                 Blueprint b = r.blueprint;
                 int textX = left + 12 + THUMB + 4;

@@ -453,6 +453,20 @@ public final class WorkContext {
         return true;
     }
 
+    /** Breaks a block, keeping the drops {@code keep} accepts and leaving the rest where they fall. */
+    public boolean breakBlock(BlockPos pos, ItemStack tool, boolean effects, Predicate<ItemStack> keep) {
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir() || ConstructionOrder.obstructed(level, pos, state)) return false;
+        for (ItemStack drop : Block.getDrops(state, level, pos, null, villager, tool)) {
+            if (keep.test(drop)) give(drop);
+            else Block.popResource(level, pos, drop);
+        }
+        if (effects) level.levelEvent(2001, pos, Block.getId(state));
+        level.setBlock(pos, state.getFluidState().createLegacyBlock(), Block.UPDATE_ALL);
+        cracks(pos, -1);
+        return true;
+    }
+
     /** Places a block with its sound, spending nothing. */
     public void placeBlock(BlockPos pos, BlockState state) {
         level.setBlock(pos, state, Block.UPDATE_ALL);

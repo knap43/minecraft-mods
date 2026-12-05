@@ -57,6 +57,17 @@ public class TownHallBlockEntity extends BlockEntity {
     /** Who has struck the town's people lately, and until when it is held against them. Not saved. */
     private final Map<UUID, Long> hostiles = new java.util.HashMap<>();
     private final List<WorkSite> sites = new ArrayList<>();
+    /** Builders out along a railway, far from town: where each was last, and when. */
+    private final Map<UUID, Away> away = new java.util.HashMap<>();
+
+    private record Away(BlockPos pos, long time) {
+    }
+
+    /** When the hall last loaded: builders away are given time to be found again from then. */
+    private long loadedAt;
+
+    /** How far from the hall a railway builder is counted as away. */
+    private static final int AWAY = 80;
     private final List<ConstructionOrder> orders = new ArrayList<>();
     private int nextId = 1;
 
@@ -124,6 +135,7 @@ public class TownHallBlockEntity extends BlockEntity {
     @Override
     public void onLoad() {
         super.onLoad();
+        if (level != null) loadedAt = level.getGameTime();
         // Towns founded before they were named take a name now.
         if (owner != null && settlementName.isEmpty() && level != null) {
             settlementName = PlaceNames.generate(level.random);
@@ -214,6 +226,17 @@ public class TownHallBlockEntity extends BlockEntity {
         orders.add(order);
         setChanged();
         return order;
+    }
+
+    /** An id for a new order. */
+    public int newOrderId() {
+        setChanged();
+        return nextId++;
+    }
+
+    public void addOrder(ConstructionOrder order) {
+        orders.add(order);
+        setChanged();
     }
 
     public void removeOrder(int id) {
@@ -329,11 +352,40 @@ public class TownHallBlockEntity extends BlockEntity {
      * live in the town every couple of minutes, arriving at the hall, until all of them are taken.
      */
     public static void serverTick(Level level, BlockPos pos, BlockState state, TownHallBlockEntity hall) {
+        if (level instanceof ServerLevel server && server.getGameTime() % 100 == 0) hall.keepRailwayLoaded(server);
         if (!(level instanceof ServerLevel server) || server.getGameTime() % CENSUS_INTERVAL != 0) return;
         hall.census(server);
         long now = server.getGameTime();
         if (hall.townsfolk >= hall.beds || now - hall.lastArrival < ARRIVAL_INTERVAL) return;
         if (hall.welcomeNewcomer(server)) hall.lastArrival = now;
+    }
+
+    /**
+     * While a railway is being built, keeps its railhead loaded, and the places its builders were
+     * last seen, so that work goes on out there while the town itself is loaded.
+     */
+    private void keepRailwayLoaded(ServerLevel level) {
+        boolean building = !orders.isEmpty() && orders.get(0) instanceof io.github.knap43.township.railway.RailwayOrder;
+        if (building && io.github.knap43.township.railway.Railways.available()) {
+            io.github.knap43.township.railway.Railways.keepLoaded(level, ((io.github.knap43.township.railway.RailwayOrder) orders.get(0)).workSite());
+        }
+        long now = level.getGameTime();
+        if (away.values().removeIf(a -> now - Math.max(a.time, loadedAt) > 2400)) setChanged();
+        if (!io.github.knap43.township.railway.Railways.available()) return;
+        for (Away a : away.values()) io.github.knap43.township.railway.Railways.keepLoaded(level, a.pos);
+    }
+
+    /** Notes where a builder is while it is far from town on a railway, and keeps the land around it loaded. */
+    public void noteAway(net.minecraft.world.entity.npc.Villager builder, ServerLevel level) {
+        boolean far = !builder.blockPosition().closerThan(getBlockPos(), AWAY);
+        boolean railway = !orders.isEmpty() && orders.get(0) instanceof io.github.knap43.township.railway.RailwayOrder;
+        if (far && railway && io.github.knap43.township.railway.Railways.available()) {
+            io.github.knap43.township.railway.Railways.keepLoaded(level, builder.blockPosition());
+            Away before = away.put(builder.getUUID(), new Away(builder.blockPosition().immutable(), level.getGameTime()));
+            if (before == null || !before.pos.equals(builder.blockPosition())) setChanged();
+        } else if (away.remove(builder.getUUID()) != null) {
+            setChanged();
+        }
     }
 
     /** {@code {townsfolk, beds}}: how many villagers live in town, and how many beds it has. */
@@ -425,6 +477,15 @@ public class TownHallBlockEntity extends BlockEntity {
         ListTag orderList = new ListTag();
         for (ConstructionOrder o : orders) orderList.add(o.save());
         tag.put("orders", orderList);
+        ListTag awayList = new ListTag();
+        away.forEach((who, a) -> {
+            CompoundTag t = new CompoundTag();
+            t.putUUID("who", who);
+            t.putLong("pos", a.pos.asLong());
+            t.putLong("time", a.time);
+            awayList.add(t);
+        });
+        if (!awayList.isEmpty()) tag.put("away", awayList);
     }
 
     @Override
@@ -438,7 +499,15 @@ public class TownHallBlockEntity extends BlockEntity {
         sites.clear();
         for (Tag t : tag.getList("sites", Tag.TAG_COMPOUND)) sites.add(WorkSite.load((CompoundTag) t));
         orders.clear();
-        for (Tag t : tag.getList("orders", Tag.TAG_COMPOUND)) orders.add(ConstructionOrder.load((CompoundTag) t));
+        for (Tag t : tag.getList("orders", Tag.TAG_COMPOUND)) {
+            ConstructionOrder o = ConstructionOrder.load((CompoundTag) t);
+            if (o != null) orders.add(o);
+        }
+        away.clear();
+        for (Tag t : tag.getList("away", Tag.TAG_COMPOUND)) {
+            CompoundTag c = (CompoundTag) t;
+            if (c.hasUUID("who")) away.put(c.getUUID("who"), new Away(BlockPos.of(c.getLong("pos")), c.getLong("time")));
+        }
     }
 
     static ChunkPos chunkOf(BlockPos pos) {

@@ -43,6 +43,9 @@ public final class WorkerAI {
             }
         }
         if (town == null || villager.isBaby() || villager.isSleeping()) return release(villager, data, level);
+        // A builder out along a railway keeps the land around it loaded, day and night, and the town
+        // remembers where it is, so it can be found again after the town was left.
+        if (data.job == Job.BUILDER && villager.tickCount % 20 == 0) town.noteAway(villager, level);
         if (data.job == Job.NONE) {
             data.status = "Waiting for a job";
             return release(villager, data, level);
