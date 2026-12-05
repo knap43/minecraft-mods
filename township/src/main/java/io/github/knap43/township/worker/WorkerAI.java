@@ -42,6 +42,10 @@ public final class WorkerAI {
                 return false;
             }
         }
+        // A soldier out in the field answers to its leader, whether or not its town is loaded.
+        if (data.job == Job.SOLDIER && data.order != SoldierOrder.GARRISON && !villager.isBaby()) {
+            return Soldiers.tick(villager, data, level, town);
+        }
         if (town == null || villager.isBaby() || villager.isSleeping()) return release(villager, data, level);
         // A builder out along a railway keeps the land around it loaded, day and night, and the town
         // remembers where it is, so it can be found again after the town was left.
@@ -51,7 +55,7 @@ public final class WorkerAI {
             return release(villager, data, level);
         }
         // Guards keep the watch through the night and stand their ground when danger comes.
-        boolean guard = data.job == Job.GUARD;
+        boolean guard = data.job.armed();
         if (!guard && level.getDayTime() % 24000L >= WORK_END) {
             data.status = "Off duty for the night";
             return release(villager, data, level);
@@ -61,10 +65,7 @@ public final class WorkerAI {
             return release(villager, data, level);
         }
         // The villager's own brain, which would keep it afloat, is idle while it works: swim as it would.
-        if ((villager.isInWater() && villager.getFluidHeight(FluidTags.WATER) > villager.getFluidJumpThreshold())
-                || villager.isInLava()) {
-            if (villager.getRandom().nextFloat() < 0.8F) villager.getJumpControl().jump();
-        }
+        swim(villager);
         if (villager.isTrading()) {
             villager.getNavigation().stop();
             data.status = "Trading";
@@ -87,15 +88,7 @@ public final class WorkerAI {
             }
         }
 
-        if (!data.controlling) {
-            data.controlling = true;
-            villager.getBrain().stopAll(level, villager);
-            villager.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
-            villager.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
-            villager.getBrain().eraseMemory(MemoryModuleType.PATH);
-            villager.getNavigation().stop();
-            if (!guard) villager.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
-        }
+        takeControl(villager, data, level);
         if (data.behavior == null || data.behaviorJob != data.job) {
             if (data.behavior != null && data.context != null) data.behavior.stop(data.context);
             data.behavior = data.job.create();
@@ -107,6 +100,26 @@ public final class WorkerAI {
         if (data.behavior != null) data.behavior.tick(ctx);
         ctx.afterTick();
         return true;
+    }
+
+    /** Pauses the villager's own mind, so the job can drive it. */
+    static void takeControl(Villager villager, WorkerData data, ServerLevel level) {
+        if (data.controlling) return;
+        data.controlling = true;
+        villager.getBrain().stopAll(level, villager);
+        villager.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+        villager.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
+        villager.getBrain().eraseMemory(MemoryModuleType.PATH);
+        villager.getNavigation().stop();
+        if (!data.job.armed()) villager.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+    }
+
+    /** Keeps a worker afloat while its own mind, which would, is paused. */
+    static void swim(Villager villager) {
+        if ((villager.isInWater() && villager.getFluidHeight(FluidTags.WATER) > villager.getFluidJumpThreshold())
+                || villager.isInLava()) {
+            if (villager.getRandom().nextFloat() < 0.8F) villager.getJumpControl().jump();
+        }
     }
 
     private static boolean release(Villager villager, WorkerData data, ServerLevel level) {

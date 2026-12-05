@@ -29,8 +29,22 @@ A town grows with its beds. Every bed within 128 blocks of the hall is room for 
 | Herder | Pasture | Shears sheep and breeds herds of fewer than 6 from the stockpile's feed. Slaughters adults beyond 10 for meat. Named, tamed or leashed animals and horses are left alone |
 | Fisher | Fishing spot | Casts into open water and lands catches from the fishing loot table |
 | Guard | — | Keeps watch day and night: patrols within 32 blocks of the hall and fights monsters that come near (but not creepers, nor endermen and other neutral creatures that have picked no fight). Anyone who strikes a townsperson or a guard becomes the town's enemy for a minute, except the town's owner. Arms itself from the stockpile with the best sword or axe and armour there, and returns what it has outgrown. Gear from the stockpile always drops where its guard falls; dismissed, it packs the gear into its satchel, which spills as usual |
+| Soldier | — | A guard who also goes to war: at home it keeps the town exactly as a guard does; called out with the Command Baton, it follows you (see **Army** below) |
 
 Sites must lie within 128 blocks of the hall and be at most 64 blocks across. Workers carry a twelve-slot satchel. They empty it into the stockpile when it fills, and drop its contents if they die or are dismissed. A worker that cannot find a path for about ten seconds is moved to the nearest footing by its goal and works from there at arm's length, so no one stays stuck for good. A builder that finds nowhere to stand near a block, such as a bridge pier hanging over a quarry, leaves it for a minute and builds the rest around it first.
+
+## Army
+
+Hire townsfolk as **Soldiers** on the hall's Workers tab. At home they keep watch and arm themselves from the stockpile like guards, and count among the town's defenders. To take them out, craft a **Command Baton** (a stick, red wool and a gold ingot, laid corner to corner) and give orders with it:
+
+- **Use it in the air:** every soldier of yours within 64 blocks falls in behind you.
+- **Use it on a block:** those following you hold there, standing in a ring round the spot.
+- **Use it on one soldier:** it follows you, or if it already does, holds where it stands.
+- **Sneak and use it:** every soldier of yours within 64 blocks in the field marches home. With nobody about to see, a soldier far from home is simply back in town.
+
+In the field a soldier fights whatever you fight: monsters near it (not creepers), anyone who strikes you or it, and whatever you strike, players, guards and golems included, so an escort is how towns are taken. It never turns on you, your other townsfolk or your pets. Left far behind, it catches up at once. If you log off, your soldiers hold where they stand; if their town changes hands, they go home to their new master.
+
+Soldiers eat a meal a day like any worker. Passing through their own town, they pack three days' rations from the stockpile, and you can hand one food yourself (use it on the soldier). A soldier that has gone hungry follows but will not fight. Hand a soldier a better sword, axe or piece of armour the same way and it puts it on, giving you back what it wore.
 
 ## Settlements
 

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "  G",
+    " R ",
+    "S  "
+  ],
+  "key": {
+    "G": { "item": "minecraft:gold_ingot" },
+    "R": { "item": "minecraft:red_wool" },
+    "S": { "item": "minecraft:stick" }
+  },
+  "result": { "id": "township:command_baton", "count": 1 }
+}

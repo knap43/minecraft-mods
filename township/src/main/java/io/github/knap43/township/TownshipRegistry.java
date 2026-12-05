@@ -49,6 +49,9 @@ public final class TownshipRegistry {
     public static final DeferredItem<RetiredItem> CONSTRUCTION_PLAN = ITEMS.register("construction_plan",
             () -> new RetiredItem(new Item.Properties().stacksTo(16)));
 
+    public static final DeferredItem<io.github.knap43.township.item.CommandBatonItem> COMMAND_BATON = ITEMS.register("command_baton",
+            () -> new io.github.knap43.township.item.CommandBatonItem(new Item.Properties().stacksTo(1)));
+
     public static final Supplier<BlockEntityType<TownHallBlockEntity>> TOWN_HALL_BE = BLOCK_ENTITIES.register("town_hall",
             () -> BlockEntityType.Builder.of(TownHallBlockEntity::new, TOWN_HALL.get()).build(null));
 
@@ -82,5 +85,6 @@ public final class TownshipRegistry {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(TOWN_HALL_ITEM);
         }
+        if (event.getTabKey() == CreativeModeTabs.COMBAT) event.accept(COMMAND_BATON);
     }
 }

@@ -26,14 +26,52 @@ final class Meals {
         return food != null && food.effects().isEmpty() && !stack.is(Items.CHORUS_FRUIT) && !stack.is(Items.SUSPICIOUS_STEW);
     }
 
-    /** Eats one meal, from the satchel if it holds one, or else the food the stockpile has most of. */
-    static boolean eat(Villager villager, WorkerData data, ServerLevel level, TownHallBlockEntity town) {
+    /** Meals in the satchel. */
+    static int carried(WorkerData data) {
+        int n = 0;
+        for (int i = 0; i < data.inventory.getSlots(); i++) {
+            ItemStack s = data.inventory.getStackInSlot(i);
+            if (isMeal(s)) n += s.getCount();
+        }
+        return n;
+    }
+
+    /** Packs meals from the stockpile into the satchel until it carries {@code want}; returns how many it took. */
+    static int provision(WorkerData data, ServerLevel level, TownHallBlockEntity town, int want) {
+        int took = 0;
+        for (BlockPos pos : town.containers(level)) {
+            Container c = TownHallBlockEntity.container(level, pos);
+            if (c == null) continue;
+            for (int i = 0; i < c.getContainerSize() && carried(data) < want; i++) {
+                ItemStack s = c.getItem(i);
+                if (!isMeal(s)) continue;
+                ItemStack taken = c.removeItem(i, Math.min(s.getCount(), want - carried(data)));
+                ItemStack rest = net.neoforged.neoforge.items.ItemHandlerHelper.insertItemStacked(data.inventory, taken, false);
+                took += taken.getCount() - rest.getCount();
+                if (!rest.isEmpty()) {
+                    c.setItem(i, rest.copyWithCount(rest.getCount() + c.getItem(i).getCount()));
+                    c.setChanged();
+                    return took;
+                }
+                c.setChanged();
+            }
+            if (carried(data) >= want) break;
+        }
+        return took;
+    }
+
+    /**
+     * Eats one meal, from the satchel if it holds one, or else the food the stockpile has most of.
+     * Away from a loaded town, {@code town} is null and only the satchel feeds it.
+     */
+    static boolean eat(Villager villager, WorkerData data, ServerLevel level, @org.jetbrains.annotations.Nullable TownHallBlockEntity town) {
         for (int i = 0; i < data.inventory.getSlots(); i++) {
             if (isMeal(data.inventory.getStackInSlot(i))) {
                 ItemStack meal = data.inventory.extractItem(i, 1, false);
                 if (!meal.isEmpty()) return eaten(villager, meal);
             }
         }
+        if (town == null) return false;
         Map<Item, Integer> stock = new HashMap<>();
         for (BlockPos pos : town.containers(level)) {
             Container c = TownHallBlockEntity.container(level, pos);

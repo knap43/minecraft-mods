@@ -16,7 +16,14 @@ public enum Job {
     HERDER("Herder", "shepherd", SiteType.PASTURE, HerderJob::new, new ItemStack(Items.SHEARS)),
     FISHER("Fisher", "fisherman", SiteType.FISHERY, FisherJob::new, new ItemStack(Items.FISHING_ROD)),
     /** Arms itself from the stockpile; its weapon is its own, not a tool shown in hand. */
-    GUARD("Guard", "weaponsmith", null, GuardJob::new, ItemStack.EMPTY);
+    GUARD("Guard", "weaponsmith", null, GuardJob::new, ItemStack.EMPTY),
+    /** Guards the town while at home, and goes to war at its owner's side when called (see {@link Soldiers}). */
+    SOLDIER("Soldier", "armorer", null, GuardJob::new, ItemStack.EMPTY);
+
+    /** Jobs that bear arms: they keep at it through the night and stand their ground in danger. */
+    public boolean armed() {
+        return this == GUARD || this == SOLDIER;
+    }
 
     public final String label;
     /** The vanilla profession whose working clothes the job wears. */

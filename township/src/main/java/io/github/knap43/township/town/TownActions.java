@@ -119,7 +119,8 @@ public final class TownActions {
         int r = Township.TOWN_RADIUS;
         AABB box = new AABB(pos).inflate(r, 64, r);
         int guards = level.getEntitiesOfClass(Villager.class, box, v -> v.isAlive() && v.hasData(TownshipRegistry.WORKER)
-                && pos.equals(v.getData(TownshipRegistry.WORKER).hall) && v.getData(TownshipRegistry.WORKER).job == Job.GUARD).size();
+                && pos.equals(v.getData(TownshipRegistry.WORKER).hall) && (v.getData(TownshipRegistry.WORKER).job == Job.GUARD || (v.getData(TownshipRegistry.WORKER).job == Job.SOLDIER
+                        && v.getData(TownshipRegistry.WORKER).order == io.github.knap43.township.worker.SoldierOrder.GARRISON))).size();
         int golems = level.getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, box,
                 g -> g.isAlive() && hall.inTown(g.blockPosition())).size();
         return guards + golems;
@@ -151,6 +152,8 @@ public final class TownActions {
                 if (v != null) {
                     WorkerData d = v.getData(TownshipRegistry.WORKER);
                     d.job = Job.byIndex(a.arg());
+                    d.order = io.github.knap43.township.worker.SoldierOrder.GARRISON;
+                    d.leader = null;
                     d.site = leastBusySite(level, hall, d.job);
                 }
             }

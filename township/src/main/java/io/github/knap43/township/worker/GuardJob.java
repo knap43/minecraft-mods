@@ -193,13 +193,15 @@ public final class GuardJob implements JobBehavior {
      * sight, holds it against the attacker for a while. A town's owner may cuff their own people.
      */
     public static void alarm(ServerLevel level, Villager victim, @Nullable Entity attacker) {
-        if (!(attacker instanceof LivingEntity enemy) || attacker instanceof Villager || attacker instanceof IronGolem) return;
+        if (!(attacker instanceof LivingEntity enemy) || attacker instanceof IronGolem) return;
+        // Villagers do not fall out among themselves, but a soldier striking one is an enemy like any other.
+        if (attacker instanceof Villager v && !(v.hasData(TownshipRegistry.WORKER) && v.getData(TownshipRegistry.WORKER).job == Job.SOLDIER)) return;
         Set<BlockPos> halls = new HashSet<>();
         if (victim.hasData(TownshipRegistry.WORKER) && victim.getData(TownshipRegistry.WORKER).hired()) {
             halls.add(victim.getData(TownshipRegistry.WORKER).hall);
         }
         for (Villager v : level.getEntitiesOfClass(Villager.class, victim.getBoundingBox().inflate(SIGHT * 2),
-                w -> w.hasData(TownshipRegistry.WORKER) && w.getData(TownshipRegistry.WORKER).job == Job.GUARD
+                w -> w.hasData(TownshipRegistry.WORKER) && w.getData(TownshipRegistry.WORKER).job.armed()
                         && w.getData(TownshipRegistry.WORKER).hired())) {
             halls.add(v.getData(TownshipRegistry.WORKER).hall);
         }

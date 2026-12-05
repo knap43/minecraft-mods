@@ -23,6 +23,17 @@ public final class ServerEvents {
     private ServerEvents() {
     }
 
+    /** Orders and gifts for a player's own soldiers, given by using something on them. */
+    @SubscribeEvent
+    public static void onInteract(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)
+                || !(event.getTarget() instanceof net.minecraft.world.entity.npc.Villager villager)) return;
+        if (io.github.knap43.township.worker.SoldierCommands.interact(player, villager, event.getItemStack())) {
+            event.setCanceled(true);
+            event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+        }
+    }
+
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
         Township.LOG.info("Loaded {} blueprints", io.github.knap43.township.blueprint.Blueprints.all().size());

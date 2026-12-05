@@ -8,17 +8,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.fml.ModList;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -27,8 +24,6 @@ public final class Railways {
     public static final String IRON_HORSE = "ironhorse";
     /** Farthest apart two towns may be for a railway between them. */
     public static final int MAX_DISTANCE = 2048;
-    /** Keeps the chunks where a railway is being built loaded for a while. */
-    private static final TicketType<ChunkPos> TICKET = TicketType.create("township_railway", Comparator.comparingLong(ChunkPos::toLong), 300);
 
     private Railways() {
     }
@@ -43,8 +38,7 @@ public final class Railways {
 
     /** Keeps the chunks around {@code pos} loaded and ticking for the next quarter of a minute. */
     public static void keepLoaded(ServerLevel level, BlockPos pos) {
-        ChunkPos c = new ChunkPos(pos);
-        level.getChunkSource().addRegionTicket(TICKET, c, 3, c);
+        io.github.knap43.township.town.Tickets.keepLoaded(level, pos);
     }
 
     /**

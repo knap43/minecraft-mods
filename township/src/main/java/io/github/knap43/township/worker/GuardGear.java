@@ -33,7 +33,7 @@ public final class GuardGear {
     }
 
     @Nullable
-    static EquipmentSlot slotOf(ItemStack s) {
+    public static EquipmentSlot slotOf(ItemStack s) {
         if (isWeapon(s)) return EquipmentSlot.MAINHAND;
         if (s.getItem() instanceof ArmorItem armor && armor.getEquipmentSlot().isArmor()) return armor.getEquipmentSlot();
         return null;
@@ -47,7 +47,7 @@ public final class GuardGear {
     }
 
     /** True if {@code s} would serve the guard better than what it has on in that slot. */
-    static boolean isUpgrade(Villager guard, ItemStack s) {
+    public static boolean isUpgrade(Villager guard, ItemStack s) {
         EquipmentSlot slot = slotOf(s);
         if (slot == null) return false;
         if (s.isDamageableItem() && s.getDamageValue() >= s.getMaxDamage() - 1) return false;

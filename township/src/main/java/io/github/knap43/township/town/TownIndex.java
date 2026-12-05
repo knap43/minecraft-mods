@@ -120,6 +120,13 @@ public final class TownIndex extends SavedData {
         return tag;
     }
 
+    /** Who owns the town whose hall stands at {@code hall}, if anyone does. */
+    @org.jetbrains.annotations.Nullable
+    public UUID ownerOf(ResourceLocation dimension, BlockPos hall) {
+        Entry e = entries.get(key(dimension, hall));
+        return e == null ? null : e.owner.orElse(null);
+    }
+
     /** Every town, for a newly joined player. */
     public List<Entry> entries() {
         return List.copyOf(entries.values());
