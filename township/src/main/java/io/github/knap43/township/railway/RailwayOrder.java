@@ -413,11 +413,11 @@ public final class RailwayOrder extends ConstructionOrder {
                 }
             }
         }
+        // Marked done only once it stands (or cannot), so nothing half-done is ever recorded as done.
+        if (found != null) IronHorseLink.placeStation(level, found, facing, name);
         if (far) farStation = true;
         else nearStation = true;
-        if (found == null) return false;
-        IronHorseLink.placeStation(level, found, facing, name);
-        return true;
+        return found != null;
     }
 
     @Override
