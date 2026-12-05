@@ -99,6 +99,19 @@ public final class TownshipNetwork {
         }
     }
 
+    /** Every town in the world, for players' maps. */
+    public record TownMap(java.util.List<io.github.knap43.township.town.TownIndex.Entry> towns) implements CustomPacketPayload {
+        public static final Type<TownMap> TYPE = new Type<>(Township.id("town_map"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, TownMap> STREAM_CODEC = StreamCodec.composite(
+                io.github.knap43.township.town.TownIndex.Entry.STREAM_CODEC.apply(ByteBufCodecs.list()).cast(), TownMap::towns,
+                TownMap::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar r = event.registrar("1");
         r.playToServer(TownAction.TYPE, TownAction.STREAM_CODEC,
@@ -111,6 +124,8 @@ public final class TownshipNetwork {
                 (p, ctx) -> ctx.enqueueWork(() -> io.github.knap43.township.client.ClientHooks.playerLook(p)));
         r.playToClient(WorkerOutfit.TYPE, WorkerOutfit.STREAM_CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> io.github.knap43.township.client.ClientHooks.workerOutfit(p)));
+        r.playToClient(TownMap.TYPE, TownMap.STREAM_CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> io.github.knap43.township.client.ClientTowns.set(p.towns())));
         r.playToClient(OpenCreator.TYPE, OpenCreator.STREAM_CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> io.github.knap43.township.client.ClientHooks.openCreator(p)));
     }

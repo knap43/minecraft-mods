@@ -24,6 +24,7 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.UUID;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -78,14 +79,49 @@ public final class TownActions {
     }
 
     public static void open(ServerPlayer player, TownHallBlockEntity hall) {
-        if (!mayManage(player, hall)) {
-            player.displayClientMessage(hall.isSettlement()
-                    ? Component.translatable("message.township.free_settlement", hall.settlementName(),
-                    Component.translatable("settlement.township." + io.github.knap43.township.settlement.SettlementTier.byIndex(Math.max(0, hall.tier())).label))
-                    : Component.translatable("message.township.not_yours", hall.ownerName()), true);
+        // Operators look after other people's towns while sneaking; otherwise they conquer like anyone.
+        boolean own = hall.owner() != null && hall.owner().equals(player.getUUID());
+        boolean steward = player.hasPermissions(2) && player.isShiftKeyDown();
+        if (!own && !steward && (hall.owner() != null || hall.isSettlement())) {
+            if (!conquer(player, hall)) return;
+        } else if (!mayManage(player, hall)) {
             return;
         }
         PacketDistributor.sendToPlayer(player, snapshot(player.serverLevel(), hall));
+    }
+
+    /**
+     * A town is taken by whoever reaches its hall once none of its guards and golems are left
+     * standing. Returns whether {@code player} took it.
+     */
+    private static boolean conquer(ServerPlayer player, TownHallBlockEntity hall) {
+        ServerLevel level = player.serverLevel();
+        Component name = hall.townName();
+        int defenders = defenders(level, hall);
+        if (defenders > 0) {
+            player.displayClientMessage(Component.translatable("message.township.defended", name, defenders), true);
+            return false;
+        }
+        UUID previous = hall.owner();
+        hall.conquer(player);
+        player.server.getPlayerList().broadcastSystemMessage(
+                Component.translatable("message.township.conquered", player.getDisplayName(), name), false);
+        if (previous != null && player.server.getPlayerList().getPlayer(previous) instanceof ServerPlayer loser) {
+            loser.sendSystemMessage(Component.translatable("message.township.lost", name, player.getDisplayName()));
+        }
+        return true;
+    }
+
+    /** The town's guards, wherever they are in town, and every iron golem within its bounds. */
+    public static int defenders(ServerLevel level, TownHallBlockEntity hall) {
+        BlockPos pos = hall.getBlockPos();
+        int r = Township.TOWN_RADIUS;
+        AABB box = new AABB(pos).inflate(r, 64, r);
+        int guards = level.getEntitiesOfClass(Villager.class, box, v -> v.isAlive() && v.hasData(TownshipRegistry.WORKER)
+                && pos.equals(v.getData(TownshipRegistry.WORKER).hall) && v.getData(TownshipRegistry.WORKER).job == Job.GUARD).size();
+        int golems = level.getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, box,
+                g -> g.isAlive() && hall.inTown(g.blockPosition())).size();
+        return guards + golems;
     }
 
     public static void handle(ServerPlayer player, TownAction a) {

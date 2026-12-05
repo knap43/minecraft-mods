@@ -50,6 +50,8 @@ repositories {
 dependencies {
     // Optional: Jade's tooltip names a worker's Township job. Township runs without Jade.
     compileOnly 'maven.modrinth:jade:15.10.6+neoforge'
+    // Optional: town outlines on Xaero's World Map. Township runs without it.
+    compileOnly 'maven.modrinth:xaeros-world-map:neoforge-1.21.1-1.47.0'
 }
 
 tasks.withType(JavaCompile).configureEach {

@@ -64,6 +64,12 @@
 
   "message.township.not_yours": "This town belongs to %s",
   "message.township.hungry": "Your workers have nothing to eat and will not work. Put some food in the town's chests.",
+  "message.township.defended": "%s is still held by %s of its guards and golems",
+  "message.township.conquered": "%s has conquered %s",
+  "message.township.lost": "Your town %s has been taken by %s",
+  "town.township.owned": "%s's town",
+  "map.township.free": "%s (free %s)",
+  "map.township.taken": "%s (%s)",
   "message.township.newcomer": "A newcomer has come to live in your town (%s townsfolk, %s beds).",
   "message.township.free_settlement": "%s is a free %s and answers to no one",
   "settlement.township.hamlet": "hamlet",

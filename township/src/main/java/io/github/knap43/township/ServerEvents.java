@@ -35,6 +35,7 @@ public final class ServerEvents {
         for (ServerPlayer other : player.server.getPlayerList().getPlayers()) {
             if (other != player) PacketDistributor.sendToPlayer(player, TownshipNetwork.syncOf(other));
         }
+        io.github.knap43.township.town.TownIndex.get(player.server).sendTo(player);
         PlayerLook look = player.getData(TownshipRegistry.PLAYER_LOOK);
         if (!look.chosen) {
             player.setData(TownshipRegistry.PLAYER_LOOK, look);

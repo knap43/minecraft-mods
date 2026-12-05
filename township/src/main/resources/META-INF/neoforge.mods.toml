@@ -17,6 +17,9 @@ design your own character when you first join.
 [[mixins]]
 config = "township.mixins.json"
 
+[[mixins]]
+config = "township.xaero.mixins.json"
+
 [[dependencies.township]]
 modId = "neoforge"
 type = "required"

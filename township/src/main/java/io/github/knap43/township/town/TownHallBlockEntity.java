@@ -89,6 +89,27 @@ public class TownHallBlockEntity extends BlockEntity {
         this.owner = owner;
         this.ownerName = name;
         setChanged();
+        if (level instanceof ServerLevel server) TownIndex.update(server, this);
+    }
+
+    /**
+     * Hands the town to the player who took it: its people, stockpile, sites and orders are theirs
+     * now, and old grudges are forgotten. A settlement keeps its name.
+     */
+    public void conquer(ServerPlayer conqueror) {
+        hostiles.clear();
+        setOwner(conqueror.getUUID(), conqueror.getGameProfile().getName());
+    }
+
+    /** What the town is called: a settlement's name, or its owner's town. */
+    public Component townName() {
+        return settlementName.isEmpty() ? Component.translatable("town.township.owned", ownerName) : Component.literal(settlementName);
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel server) TownIndex.update(server, this);
     }
 
     /** True for a generated settlement that governs itself, answering to no player. */
@@ -107,7 +128,8 @@ public class TownHallBlockEntity extends BlockEntity {
 
     /** Who the town answers to, as shown on its screen: its owner, or its own name if it is free. */
     public String displayName() {
-        return owner != null || settlementName.isEmpty() ? ownerName : settlementName;
+        if (owner == null) return settlementName.isEmpty() ? ownerName : settlementName;
+        return settlementName.isEmpty() ? ownerName : settlementName + " (" + ownerName + ")";
     }
 
     /** Sets up a generated settlement's hall: its name, size and work sites. */
