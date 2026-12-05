@@ -20,6 +20,11 @@ public final class PlaceNames {
     private PlaceNames() {
     }
 
+    /** A name for a player's town, with an ending of any size: it may yet grow into it. */
+    public static String generate(RandomSource random) {
+        return generate(random, SettlementTier.values()[random.nextInt(SettlementTier.values().length)]);
+    }
+
     public static String generate(RandomSource random, SettlementTier tier) {
         String[] endings = ENDINGS[tier.ordinal()];
         return STEMS[random.nextInt(STEMS.length)] + endings[random.nextInt(endings.length)];

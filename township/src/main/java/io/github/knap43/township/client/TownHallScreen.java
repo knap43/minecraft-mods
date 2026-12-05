@@ -8,6 +8,7 @@ import io.github.knap43.township.network.TownSnapshot;
 import io.github.knap43.township.network.TownshipNetwork.TownAction;
 import io.github.knap43.township.town.SiteType;
 import io.github.knap43.township.town.TownActions;
+import io.github.knap43.township.town.TownHallBlockEntity;
 import io.github.knap43.township.worker.Job;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -40,6 +41,9 @@ public class TownHallScreen extends Screen {
     private int left, top;
     /** The construction tab's search box, kept across rebuilds so typing is not interrupted. */
     private EditBox search;
+    /** The box the town's new name is typed into, while it is being renamed. */
+    private EditBox renameBox;
+    private boolean renaming;
     private String query = "";
     private final Map<Blueprint, String> searchText = new java.util.HashMap<>();
 
@@ -89,7 +93,8 @@ public class TownHallScreen extends Screen {
     protected void rebuildWidgets() {
         boolean typing = search != null && search.isFocused();
         super.rebuildWidgets();
-        if (typing && tab == 2) setFocused(search);
+        if (renaming) setFocused(renameBox);
+        else if (typing && tab == 2) setFocused(search);
     }
 
     @Override
@@ -132,6 +137,7 @@ public class TownHallScreen extends Screen {
             b.active = tab != i;
             addRenderableWidget(b);
         }
+        initRename();
         scroll = Math.max(0, Math.min(scroll, Math.max(0, rowCount() - visibleRows())));
         switch (tab) {
             case 0 -> initWorkers();
@@ -140,6 +146,54 @@ public class TownHallScreen extends Screen {
             default -> {
             }
         }
+    }
+
+    /** The rename button beside the title, or while renaming, the box for the new name. */
+    private void initRename() {
+        // A free settlement names itself: only a town with an owner, which sends its name, can be renamed.
+        if (snap.name().isEmpty()) {
+            renaming = false;
+            return;
+        }
+        if (!renaming) {
+            addRenderableWidget(Button.builder(Component.translatable("screen.township.rename"), b -> {
+                renaming = true;
+                renameBox = null;
+                rebuildWidgets();
+            }).bounds(left + W - 68, top + 4, 60, 16).build());
+            return;
+        }
+        if (renameBox == null) {
+            renameBox = new EditBox(font, 0, 0, 0, 0, Component.translatable("screen.township.rename"));
+            renameBox.setMaxLength(TownHallBlockEntity.MAX_NAME);
+            renameBox.setValue(snap.name());
+        }
+        renameBox.setRectangle(W - 84, 16, left + 8, top + 4);
+        addRenderableWidget(renameBox);
+        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> finishRename(true))
+                .bounds(left + W - 68, top + 4, 60, 16).build());
+    }
+
+    private void finishRename(boolean keep) {
+        if (keep && !renameBox.getValue().isBlank()) send(TownActions.RENAME, TownAction.NONE, 0, renameBox.getValue());
+        renaming = false;
+        renameBox = null;
+        rebuildWidgets();
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if (renaming) {
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || key == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+                finishRename(true);
+                return true;
+            }
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+                finishRename(false);
+                return true;
+            }
+        }
+        return super.keyPressed(key, scanCode, modifiers);
     }
 
     private int rowCount() {
@@ -288,7 +342,9 @@ public class TownHallScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
-        g.drawString(font, title.copy().append(snap.owner().isEmpty() ? "" : " — " + snap.owner()), left + 8, top + 8, 0xFFE8D8B0);
+        if (!renaming) {
+            g.drawString(font, fit(title.getString() + (snap.owner().isEmpty() ? "" : " — " + snap.owner()), W - 84), left + 8, top + 8, 0xFFE8D8B0);
+        }
         switch (tab) {
             case 0 -> renderWorkers(g);
             case 1 -> renderSites(g);

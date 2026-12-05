@@ -16,7 +16,8 @@ import java.util.UUID;
 /** Everything the town hall screen shows, sent from server to client. */
 public record TownSnapshot(BlockPos hall, String owner, List<WorkerRow> workers, List<SiteRow> sites,
                            List<OrderRow> orders, List<StockRow> stock, int containers,
-                           int townsfolk, int beds) implements CustomPacketPayload {
+                           int townsfolk, int beds,
+                           /** The town's name if it has an owner who may change it, else empty. */ String name) implements CustomPacketPayload {
 
     public record WorkerRow(UUID uuid, String name, String profession, boolean hired, int job, int site, String status) {
     }
@@ -75,6 +76,7 @@ public record TownSnapshot(BlockPos hall, String owner, List<WorkerRow> workers,
         buf.writeVarInt(s.containers);
         buf.writeVarInt(s.townsfolk);
         buf.writeVarInt(s.beds);
+        buf.writeUtf(s.name);
     }
 
     private static TownSnapshot read(RegistryFriendlyByteBuf buf) {
@@ -103,7 +105,8 @@ public record TownSnapshot(BlockPos hall, String owner, List<WorkerRow> workers,
         }
         int containers = buf.readVarInt();
         int townsfolk = buf.readVarInt();
-        return new TownSnapshot(hall, owner, workers, sites, orders, stock, containers, townsfolk, buf.readVarInt());
+        int beds = buf.readVarInt();
+        return new TownSnapshot(hall, owner, workers, sites, orders, stock, containers, townsfolk, beds, buf.readUtf());
     }
 
     @Override

@@ -1,5 +1,6 @@
 package io.github.knap43.township.town;
 
+import io.github.knap43.township.settlement.PlaceNames;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -50,7 +51,7 @@ public class TownHallBlockEntity extends BlockEntity {
     @Nullable
     private UUID owner;
     private String ownerName = "";
-    /** A generated settlement's name and size; empty for a town a player founded. */
+    /** The town's name (a player's town is named when founded) and, for a generated settlement, its size. */
     private String settlementName = "";
     private int tier = -1;
     /** Who has struck the town's people lately, and until when it is held against them. Not saved. */
@@ -88,6 +89,20 @@ public class TownHallBlockEntity extends BlockEntity {
     public void setOwner(UUID owner, String name) {
         this.owner = owner;
         this.ownerName = name;
+        if (owner != null && settlementName.isEmpty() && level != null) settlementName = PlaceNames.generate(level.random);
+        setChanged();
+        if (level instanceof ServerLevel server) TownIndex.update(server, this);
+    }
+
+    /** The longest name a town may be given. */
+    public static final int MAX_NAME = 32;
+
+    /** Gives a player's town a new name; a blank or unchanged name leaves it as it is. */
+    public void rename(String name) {
+        String clean = net.minecraft.util.StringUtil.filterText(name).strip();
+        if (clean.length() > MAX_NAME) clean = clean.substring(0, MAX_NAME).strip();
+        if (owner == null || clean.isEmpty() || clean.equals(settlementName)) return;
+        settlementName = clean;
         setChanged();
         if (level instanceof ServerLevel server) TownIndex.update(server, this);
     }
@@ -101,7 +116,7 @@ public class TownHallBlockEntity extends BlockEntity {
         setOwner(conqueror.getUUID(), conqueror.getGameProfile().getName());
     }
 
-    /** What the town is called: a settlement's name, or its owner's town. */
+    /** What the town is called: its name, or for a town not yet named, its owner's town. */
     public Component townName() {
         return settlementName.isEmpty() ? Component.translatable("town.township.owned", ownerName) : Component.literal(settlementName);
     }
@@ -109,6 +124,11 @@ public class TownHallBlockEntity extends BlockEntity {
     @Override
     public void onLoad() {
         super.onLoad();
+        // Towns founded before they were named take a name now.
+        if (owner != null && settlementName.isEmpty() && level != null) {
+            settlementName = PlaceNames.generate(level.random);
+            setChanged();
+        }
         if (level instanceof ServerLevel server) TownIndex.update(server, this);
     }
 

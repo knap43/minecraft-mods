@@ -34,7 +34,8 @@ import java.util.Map;
 public final class TownActions {
     /** Actions 7 and 8 handed out the retired survey rod and construction plans. */
     public static final int REFRESH = 0, HIRE = 1, DISMISS = 2, SET_JOB = 3, SET_SITE = 4, CREATE_SITE = 5,
-            DELETE_SITE = 6, CANCEL_ORDER = 9, PLACE_ORDER = 10;
+            DELETE_SITE = 6, CANCEL_ORDER = 9, PLACE_ORDER = 10,
+            RENAME = 11;
 
     /** Positions travel as text in a {@link TownAction}: "x y z" groups separated by spaces. */
     public static String encode(BlockPos... positions) {
@@ -165,6 +166,7 @@ public final class TownActions {
             case DELETE_SITE -> hall.removeSite(a.arg());
             case PLACE_ORDER -> placeOrder(player, hall, a);
             case CANCEL_ORDER -> hall.removeOrder(a.arg());
+            case RENAME -> hall.rename(a.text());
             default -> {
             }
         }
@@ -276,7 +278,8 @@ public final class TownActions {
 
         int[] population = hall.population(level);
         return new TownSnapshot(pos, hall.displayName(), rows, sites, orders, stockRows, hall.containers(level).size(),
-                population[0], population[1]);
+                population[0], population[1],
+                hall.owner() != null ? hall.settlementName() : "");
     }
 
     private static String profession(Villager v) {
