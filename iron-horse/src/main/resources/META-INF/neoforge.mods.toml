@@ -17,6 +17,9 @@ on their own.
 [[mixins]]
 config = "ironhorse.mixins.json"
 
+[[mixins]]
+config = "ironhorse.xaero.mixins.json"
+
 [[dependencies.ironhorse]]
 modId = "neoforge"
 type = "required"

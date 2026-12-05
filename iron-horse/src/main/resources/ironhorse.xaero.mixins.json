@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "io.github.knap43.ironhorse.mixin.xaero",
+  "plugin": "io.github.knap43.ironhorse.mixin.xaero.XaeroMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "WorldMapSessionMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

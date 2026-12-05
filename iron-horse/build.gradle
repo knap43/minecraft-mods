@@ -36,3 +36,22 @@ neoForge {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
+
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
+}
+
+dependencies {
+    // Optional: railways drawn on Xaero's World Map. Iron Horse runs without it.
+    compileOnly 'maven.modrinth:xaeros-world-map:neoforge-1.21.1-1.47.0'
+}

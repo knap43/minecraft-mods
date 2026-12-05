@@ -62,6 +62,10 @@ Place a **Station** beside the track (within 7 blocks) and right-click it to nam
 
 A **Switch Stand** placed within 10 blocks of a junction works it: click to throw it, or power it with redstone (on = the branch that turns off, off = straight on). Its flag shows green for straight and yellow for turning off.
 
+### On Xaero's World Map
+
+With Xaero's World Map installed, railways are drawn on it, and on Xaero's Minimap too when that is installed alongside: a dark steel line along each track with the sleepers in brown either side, following its curves block by block. New track appears as soon as it is laid. Like the terrain, it shows only on parts of the map you have explored.
+
 ## Recipes
 
 | Item | Ingredients |
