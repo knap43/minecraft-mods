@@ -30,6 +30,7 @@
   "screen.township.no_sites": "No work sites yet. Choose a kind below and press Mark on map, then drag out the area.",
   "screen.township.no_storage": "The town has no stockpile. Place chests or barrels within 12 blocks of the town hall: workers deliver their harvest there and builders fetch materials from them.",
   "screen.township.storage_info": "Stockpile: %s chests and barrels near the town hall",
+  "screen.township.population": "Townsfolk: %s · Beds: %s",
 
   "screen.township.planner": "Town Map",
   "screen.township.planner.mark": "Marking a %s",
@@ -62,6 +63,7 @@
   "screen.township.done": "Done",
 
   "message.township.not_yours": "This town belongs to %s",
+  "message.township.newcomer": "A newcomer has come to live in your town (%s townsfolk, %s beds).",
   "message.township.free_settlement": "%s is a free %s and answers to no one",
   "settlement.township.hamlet": "hamlet",
   "settlement.township.village": "village",

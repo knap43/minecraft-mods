@@ -238,7 +238,9 @@ public final class TownActions {
                 .sorted(Map.Entry.<Item, Integer>comparingByValue().reversed())
                 .forEach(e -> stockRows.add(new TownSnapshot.StockRow(e.getKey(), e.getValue())));
 
-        return new TownSnapshot(pos, hall.displayName(), rows, sites, orders, stockRows, hall.containers(level).size());
+        int[] population = hall.population(level);
+        return new TownSnapshot(pos, hall.displayName(), rows, sites, orders, stockRows, hall.containers(level).size(),
+                population[0], population[1]);
     }
 
     private static String profession(Villager v) {

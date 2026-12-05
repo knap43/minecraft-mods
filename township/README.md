@@ -14,6 +14,8 @@ NeoForge 1.21.1 mod. Found a town, hire villagers, and run it like a city-builde
 
 Workers keep working hours from dawn until dusk. At night, in danger or during a raid, they behave as ordinary villagers: they sleep, flee and gossip. A hired villager works for the town rather than at a workstation: its profession, level, experience and trades are put on hold, it can't be traded with, and it won't claim a workstation or take up a new profession. If you dismiss it, it gets its profession and trades back exactly as they were. With Jade installed, its tooltip shows the worker's Township job ("Job: Miner") instead of "Profession: Unemployed".
 
+A town grows with its beds. Every bed within 128 blocks of the hall is room for one villager, and while some stand empty a newcomer comes to live in the town every two minutes, arriving beside the hall, until all are taken. The **Workers** tab shows the count of townsfolk and beds, and the owner gets a message when someone arrives. Only the parts of town that are loaded count, and towns grow only while their hall is loaded. Free settlements grow the same way.
+
 ## Jobs
 
 | Job | Site | What they do |

@@ -1,5 +1,17 @@
 package io.github.knap43.township.town;
 
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerType;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import io.github.knap43.township.TownshipRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -49,6 +61,12 @@ public class TownHallBlockEntity extends BlockEntity {
 
     private List<BlockPos> containerCache = List.of();
     private long containerCacheTime = Long.MIN_VALUE;
+
+    /** How often the town counts its beds and people, and how long between newcomers, in ticks. */
+    public static final int CENSUS_INTERVAL = 200, ARRIVAL_INTERVAL = 2400;
+    /** The latest count of villagers and beds in town. Not saved: counted afresh after loading. */
+    private int townsfolk, beds;
+    private long censusTime = Long.MIN_VALUE, lastArrival;
 
     public TownHallBlockEntity(BlockPos pos, BlockState state) {
         super(TownshipRegistry.TOWN_HALL_BE.get(), pos, state);
@@ -258,6 +276,81 @@ public class TownHallBlockEntity extends BlockEntity {
             if (ItemStack.isSameItemSameComponents(s, stack) && s.getCount() < s.getMaxStackSize()) return true;
         }
         return false;
+    }
+
+    // ---- population ------------------------------------------------------------------------
+
+    /**
+     * Every bed in town is room for one more villager. While some stand empty, a newcomer comes to
+     * live in the town every couple of minutes, arriving at the hall, until all of them are taken.
+     */
+    public static void serverTick(Level level, BlockPos pos, BlockState state, TownHallBlockEntity hall) {
+        if (!(level instanceof ServerLevel server) || server.getGameTime() % CENSUS_INTERVAL != 0) return;
+        hall.census(server);
+        long now = server.getGameTime();
+        if (hall.townsfolk >= hall.beds || now - hall.lastArrival < ARRIVAL_INTERVAL) return;
+        if (hall.welcomeNewcomer(server)) hall.lastArrival = now;
+    }
+
+    /** {@code {townsfolk, beds}}: how many villagers live in town, and how many beds it has. */
+    public int[] population(ServerLevel level) {
+        if (censusTime == Long.MIN_VALUE || level.getGameTime() - censusTime >= CENSUS_INTERVAL) census(level);
+        return new int[]{townsfolk, beds};
+    }
+
+    /** Counts the beds and villagers in the town's loaded chunks. */
+    private void census(ServerLevel level) {
+        censusTime = level.getGameTime();
+        BlockPos hall = getBlockPos();
+        int r = io.github.knap43.township.Township.TOWN_RADIUS;
+        int count = 0;
+        for (int cx = (hall.getX() - r) >> 4; cx <= (hall.getX() + r) >> 4; cx++) {
+            for (int cz = (hall.getZ() - r) >> 4; cz <= (hall.getZ() + r) >> 4; cz++) {
+                if (!level.hasChunk(cx, cz)) continue;
+                count += (int) level.getPoiManager().getInChunk(t -> t.is(PoiTypes.HOME), new ChunkPos(cx, cz), PoiManager.Occupancy.ANY)
+                        .filter(p -> inTown(p.getPos()) && Math.abs(p.getPos().getY() - hall.getY()) <= 64).count();
+            }
+        }
+        beds = count;
+        townsfolk = level.getEntitiesOfClass(Villager.class, new AABB(hall).inflate(r, 64, r), v -> v.isAlive() && inTown(v.blockPosition())).size();
+    }
+
+    /** A villager comes to live in the town, arriving beside the hall. */
+    private boolean welcomeNewcomer(ServerLevel level) {
+        BlockPos spot = arrivalSpot(level);
+        if (spot == null) return false;
+        Villager v = EntityType.VILLAGER.create(level);
+        if (v == null) return false;
+        v.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, level.random.nextFloat() * 360.0F, 0.0F);
+        v.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), MobSpawnType.EVENT, null);
+        v.setVillagerData(v.getVillagerData().setType(VillagerType.byBiome(level.getBiome(spot))));
+        level.addFreshEntityWithPassengers(v);
+        townsfolk++;
+        if (owner != null && level.getServer().getPlayerList().getPlayer(owner) instanceof ServerPlayer player) {
+            player.sendSystemMessage(Component.translatable("message.township.newcomer", townsfolk, beds));
+        }
+        return true;
+    }
+
+    /** The nearest place around the hall with a floor to stand on and room above it. */
+    @Nullable
+    private BlockPos arrivalSpot(ServerLevel level) {
+        BlockPos hall = getBlockPos();
+        for (int d = 1; d <= 4; d++) {
+            for (int dx = -d; dx <= d; dx++) {
+                for (int dz = -d; dz <= d; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != d) continue;
+                    for (int dy = -2; dy <= 2; dy++) {
+                        BlockPos p = hall.offset(dx, dy, dz);
+                        if (level.getBlockState(p).getCollisionShape(level, p).isEmpty()
+                                && level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty()
+                                && level.getFluidState(p).isEmpty()
+                                && level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)) return p;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     // ---- persistence -----------------------------------------------------------------------

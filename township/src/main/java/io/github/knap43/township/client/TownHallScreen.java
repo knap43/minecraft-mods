@@ -274,6 +274,7 @@ public class TownHallScreen extends Screen {
 
     private void renderWorkers(GuiGraphics g) {
         List<TownSnapshot.WorkerRow> rows = snap.workers();
+        g.drawString(font, Component.translatable("screen.township.population", snap.townsfolk(), snap.beds()), left + 10, top + H - 24, 0xFF9A9080);
         if (rows.isEmpty()) {
             g.drawWordWrap(font, Component.translatable("screen.township.no_villagers"), left + 12, listTop() + 4, W - 24, 0xFFB0A080);
             return;
