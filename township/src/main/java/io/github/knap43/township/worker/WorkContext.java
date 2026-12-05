@@ -98,6 +98,27 @@ public final class WorkContext {
         return s != null && s.type == data.job.site ? s : null;
     }
 
+    /**
+     * Moves the worker on to the next of the town's sites of its kind, in the order they were
+     * marked, that is loaded and that {@code hasWork} finds something to do at.
+     *
+     * @return the new site, or null if no other has work
+     */
+    @Nullable
+    public WorkSite nextSite(java.util.function.Predicate<WorkSite> hasWork) {
+        List<WorkSite> all = new java.util.ArrayList<>();
+        for (WorkSite s : town.sites()) if (s.type == data.job.site) all.add(s);
+        int start = 0;
+        for (int i = 0; i < all.size(); i++) if (all.get(i).id == data.site) start = i;
+        for (int i = 1; i < all.size(); i++) {
+            WorkSite s = all.get((start + i) % all.size());
+            if (!level.hasChunksAt(s.min, s.max) || !hasWork.test(s)) continue;
+            data.site = s.id;
+            return s;
+        }
+        return null;
+    }
+
     public static AABB aabb(BoundingBox box) {
         return new AABB(box.minX(), box.minY(), box.minZ(), box.maxX() + 1, box.maxY() + 1, box.maxZ() + 1);
     }

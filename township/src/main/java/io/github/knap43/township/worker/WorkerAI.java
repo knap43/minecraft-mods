@@ -1,5 +1,7 @@
 package io.github.knap43.township.worker;
 
+import net.minecraft.tags.FluidTags;
+
 import io.github.knap43.township.TownshipRegistry;
 import io.github.knap43.township.town.TownHallBlockEntity;
 import net.minecraft.server.level.ServerLevel;
@@ -54,6 +56,11 @@ public final class WorkerAI {
         if (!guard && inDanger(villager, data, level)) {
             data.status = "Taking cover";
             return release(villager, data, level);
+        }
+        // The villager's own brain, which would keep it afloat, is idle while it works: swim as it would.
+        if ((villager.isInWater() && villager.getFluidHeight(FluidTags.WATER) > villager.getFluidJumpThreshold())
+                || villager.isInLava()) {
+            if (villager.getRandom().nextFloat() < 0.8F) villager.getJumpControl().jump();
         }
         if (villager.isTrading()) {
             villager.getNavigation().stop();

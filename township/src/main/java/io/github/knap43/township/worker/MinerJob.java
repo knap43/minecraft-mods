@@ -40,6 +40,8 @@ final class MinerJob implements JobBehavior {
     private int timer, total;
     private int layer = Integer.MAX_VALUE;
     private int siteId = -1;
+    /** When a miner whose quarry is dug out next looks for another. */
+    private long nextLook;
 
     @Override
     public void tick(WorkContext c) {
@@ -76,13 +78,28 @@ final class MinerJob implements JobBehavior {
             WorkContext.Trip trip = c.deposit(s -> false);
             if (trip == WorkContext.Trip.BUSY) return;
             if (trip == WorkContext.Trip.EMPTY) return;
+            layer = bottom - 1;
+            // On to the next quarry that still has stone in it, if the town has one.
+            if (c.level.getGameTime() >= nextLook) {
+                nextLook = c.level.getGameTime() + 200;
+                WorkSite next = c.nextSite(s -> hasWork(c, s));
+                if (next != null) {
+                    c.status("Moving on to quarry #" + next.id);
+                    return;
+                }
+            }
             c.status("Quarry dug out — mark a new one");
             c.idleAt(site.center());
-            layer = bottom - 1;
             return;
         }
         timer = 0;
         total = c.breakTime(target);
+    }
+
+    /** Whether anything is left to dig in {@code site}. */
+    private boolean hasWork(WorkContext c, WorkSite site) {
+        for (int y = site.max.getY(); y >= bottom(c, site); y--) if (nearestInLayer(c, site, y) != null) return true;
+        return false;
     }
 
     static int bottom(WorkContext c, WorkSite site) {
