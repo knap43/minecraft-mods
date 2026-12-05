@@ -106,6 +106,15 @@ public final class Blueprint {
         return out;
     }
 
+    /** How many beds the design has. */
+    public int beds() {
+        int n = 0;
+        for (Entry e : entries) {
+            if (e.state.getBlock() instanceof BedBlock && e.state.getValue(BlockStateProperties.BED_PART) == BedPart.FOOT) n++;
+        }
+        return n;
+    }
+
     /** Footprint corners (inclusive) of the blueprint placed at {@code origin}. */
     public BlockPos[] bounds(BlockPos origin, Rotation rotation) {
         BlockPos a = toWorld(origin, rotation, BlockPos.ZERO);

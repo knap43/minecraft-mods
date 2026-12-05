@@ -1,6 +1,6 @@
 {
   "name": "Stone House",
-  "description": "A sturdy two-bed home of stone brick on a cobble footing, with a stone-brick roof on a spruce ridge beam.",
+  "description": "A sturdy ten-bed home of stone brick on a cobble footing, with a stone-brick roof on a spruce ridge beam.",
   "palette": {
     "C": "minecraft:cobblestone",
     "B": "minecraft:stone_bricks",
@@ -8,6 +8,9 @@
     "P": "minecraft:spruce_planks",
     "b": "minecraft:white_bed[facing=north,part=head]",
     "f": "minecraft:white_bed[facing=north,part=foot]",
+    "E": "minecraft:white_bed[facing=south,part=head]",
+    "e": "minecraft:white_bed[facing=south,part=foot]",
+    "O": "minecraft:barrel[facing=up]",
     "T": "minecraft:crafting_table",
     "F": "minecraft:furnace[facing=south]",
     "K": "minecraft:chest[facing=west]",
@@ -23,7 +26,7 @@
   },
   "layers": [
     ["         ", "CCCCCCCCC", "CPPPPPPPC", "CPPPPPPPC", "CPPPPPPPC", "CPPPPPPPC", "CPPPPPPPC", "CCCCCCCCC", "         "],
-    ["         ", "ABBBBBBBA", "Bbb..TFKB", "Bff.....B", "B.......B", "B......KB", "B.......B", "ABBBDBBBA", "         "],
+    ["         ", "ABBBBBBBA", "BbbbbTFKB", "Bffff..OB", "B.......B", "Beee.eeeB", "BEEE.EEEB", "ABBBDBBBA", "         "],
     ["         ", "ABGBBBGBA", "B.......B", "B.......B", "G.......G", "B.......B", "B.......B", "ABGBdBGBA", "   t t   "],
     ["         ", "ABBBBBBBA", "B.......B", "B.......B", "B...N...B", "B.......B", "B.......B", "ABBBBBBBA", "         "],
     ["SSSSSSSSS", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "nnnnnnnnn"],

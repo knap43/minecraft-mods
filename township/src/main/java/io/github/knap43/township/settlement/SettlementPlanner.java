@@ -596,14 +596,18 @@ final class SettlementPlanner {
         List<BuildingPiece> homes = new ArrayList<>();
         for (BuildingPiece p : buildings) if (p.blueprintId.equals("cottage") || p.blueprintId.equals("stone_house")) homes.add(p);
         Collections.shuffle(homes, new java.util.Random(random.nextLong()));
-        for (BuildingPiece home : homes) {
-            int beds = home.blueprintId.equals("stone_house") ? 2 : 1;
-            for (int i = 0; i < beds; i++) {
+        // One to a home in turn, so people spread through the town rather than filling the first house.
+        boolean room = true;
+        while (room && (!workers.isEmpty() || civilians < civilianCap[tier.ordinal()])) {
+            room = false;
+            for (BuildingPiece home : homes) {
+                if (home.residents.size() >= Blueprints.get(home.blueprintId).beds()) continue;
+                room = true;
                 if (!workers.isEmpty()) home.residents.add(workers.remove(workers.size() - 1));
                 else if (civilians < civilianCap[tier.ordinal()]) {
                     home.residents.add(new BuildingPiece.Resident(BuildingPiece.CIVILIAN, -1));
                     civilians++;
-                }
+                } else break;
             }
         }
         // Anyone left without a home lodges at the hall, along with the hall's own guard and golems.
