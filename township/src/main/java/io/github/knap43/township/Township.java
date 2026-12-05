@@ -18,6 +18,7 @@ public final class Township {
 
     public Township(IEventBus modBus) {
         TownshipRegistry.register(modBus);
+        io.github.knap43.township.settlement.SettlementRegistry.register(modBus);
         modBus.addListener(TownshipNetwork::register);
         NeoForge.EVENT_BUS.register(ServerEvents.class);
     }

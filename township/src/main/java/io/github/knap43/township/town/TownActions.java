@@ -69,6 +69,8 @@ public final class TownActions {
 
     private static boolean mayManage(ServerPlayer player, TownHallBlockEntity hall) {
         if (hall.owner() == null) {
+            // A free settlement is not claimed by walking in: operators may look after it, nobody owns it.
+            if (hall.isSettlement()) return player.hasPermissions(2);
             hall.setOwner(player.getUUID(), player.getGameProfile().getName());
             return true;
         }
@@ -77,7 +79,10 @@ public final class TownActions {
 
     public static void open(ServerPlayer player, TownHallBlockEntity hall) {
         if (!mayManage(player, hall)) {
-            player.displayClientMessage(Component.translatable("message.township.not_yours", hall.ownerName()), true);
+            player.displayClientMessage(hall.isSettlement()
+                    ? Component.translatable("message.township.free_settlement", hall.settlementName(),
+                    Component.translatable("settlement.township." + io.github.knap43.township.settlement.SettlementTier.byIndex(Math.max(0, hall.tier())).label))
+                    : Component.translatable("message.township.not_yours", hall.ownerName()), true);
             return;
         }
         PacketDistributor.sendToPlayer(player, snapshot(player.serverLevel(), hall));
@@ -133,7 +138,7 @@ public final class TownActions {
     /** Text: the blueprint id, then the origin, then the rotation's index, separated by spaces. */
     private static void placeOrder(ServerPlayer player, TownHallBlockEntity hall, TownAction a) {
         String[] parts = a.text().split(" ", 2);
-        Blueprint blueprint = Blueprints.get(parts[0]);
+        Blueprint blueprint = Blueprints.all().get(parts[0]);
         BlockPos[] origin = parts.length == 2 ? decode(parts[1], 1) : null;
         if (blueprint == null || origin == null) return;
         Rotation rotation = Rotation.values()[Math.floorMod(a.arg(), 4)];
@@ -233,7 +238,7 @@ public final class TownActions {
                 .sorted(Map.Entry.<Item, Integer>comparingByValue().reversed())
                 .forEach(e -> stockRows.add(new TownSnapshot.StockRow(e.getKey(), e.getValue())));
 
-        return new TownSnapshot(pos, hall.ownerName(), rows, sites, orders, stockRows, hall.containers(level).size());
+        return new TownSnapshot(pos, hall.displayName(), rows, sites, orders, stockRows, hall.containers(level).size());
     }
 
     private static String profession(Villager v) {

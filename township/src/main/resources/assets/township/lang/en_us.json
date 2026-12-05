@@ -60,6 +60,11 @@
   "screen.township.done": "Done",
 
   "message.township.not_yours": "This town belongs to %s",
+  "message.township.free_settlement": "%s is a free %s and answers to no one",
+  "settlement.township.hamlet": "hamlet",
+  "settlement.township.village": "village",
+  "settlement.township.town": "town",
+  "settlement.township.city": "city",
   "message.township.site_too_big": "A work site may be at most %s blocks across.",
   "message.township.outside_town": "That lies outside the town — keep within %s blocks of the town hall.",
   "message.township.site_created": "Created %s. Assign workers to it on the Workers tab.",

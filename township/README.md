@@ -24,8 +24,22 @@ Workers keep working hours from dawn until dusk. At night, in danger or during a
 | Farmer | Farm field | Tills grass and dirt near water, sows any seed in stock, harvests and replants |
 | Herder | Pasture | Shears sheep and breeds herds of fewer than 6 from the stockpile's feed. Slaughters adults beyond 10 for meat. Named, tamed or leashed animals and horses are left alone |
 | Fisher | Fishing spot | Casts into open water and lands catches from the fishing loot table |
+| Guard | — | Keeps watch day and night: patrols within 32 blocks of the hall and fights monsters that come near (but not creepers, nor endermen and other neutral creatures that have picked no fight). Anyone who strikes a townsperson or a guard becomes the town's enemy for a minute, except the town's owner. Arms itself from the stockpile with the best sword or axe and armour there, and returns what it has outgrown. Gear from the stockpile always drops where its guard falls; dismissed, it packs the gear into its satchel, which spills as usual |
 
 Sites must lie within 128 blocks of the hall and be at most 64 blocks across. Workers carry a twelve-slot satchel. They empty it into the stockpile when it fills, and drop its contents if they die or are dismissed. A worker that cannot find a path for about ten seconds is moved to the nearest footing by its goal and works from there at arm's length, so no one stays stuck for good. A builder that finds nowhere to stand near a block, such as a bridge pier hanging over a quarry, leaves it for a minute and builds the rest around it first.
+
+## Settlements
+
+Township's settlements take the place of vanilla villages, where villages would have stood and at the same spacing. They are towns of the same kind players build, but free: each has a Town Hall with no owner, a name of its own, a stockpile of chests and barrels with some stores in them, work sites already marked, and villagers already working them. They come in four sizes, larger ones rarer:
+
+| Size | Share | What it is |
+|---|---|---|
+| Hamlet | 45% | A timber hall and a few cottages along one dirt street, with a farm or two; one guard, perhaps a golem |
+| Village | 30% | Crossing dirt streets, cottages and the odd stone house, a well, a smithy, a watchtower; fields and pens beyond the homes, and a forest for its woodcutter just outside; two guards and a golem |
+| Town | 17% | A stone hall on cobbled main streets, half its homes of stone, ringed by a wooden palisade with a lookout in each corner; about six guards and two golems |
+| City | 8% | A walled stone city on a grid of paved streets: a stone wall with a gatehouse on each main street and a keep at each corner; about fourteen guards in iron and three golems |
+
+Settlements are built of the wood that grows around them: spruce in taiga and snow, acacia in savanna, jungle wood in jungle, and so on. Their guards are better armed the larger the place, from leather and a stone sword in a hamlet to full iron in a city. Their farmers, herders and woodcutters work by day and go home to bed at night; their other folk live as ordinary villagers, take up the smithy's workstations and trade. A free settlement's hall cannot be claimed by opening it: only operators can look inside. Zombie villages went with the vanilla villages. `/locate structure township:settlement` finds the nearest settlement.
 
 ## Blueprints
 

@@ -34,24 +34,32 @@ import java.util.Map;
  */
 public final class Blueprints {
     private static Map<String, Blueprint> all;
+    /** Buildings only generated settlements raise, such as their halls; not in the catalogue. */
+    private static Map<String, Blueprint> settlementOnly;
 
     private Blueprints() {
     }
 
+    /** The catalogue players order buildings from. */
     public static synchronized Map<String, Blueprint> all() {
-        if (all == null) all = Collections.unmodifiableMap(load());
+        if (all == null) {
+            all = Collections.unmodifiableMap(load("blueprints"));
+            settlementOnly = Collections.unmodifiableMap(load("settlement"));
+        }
         return all;
     }
 
+    /** A blueprint from the catalogue or one of those only generated settlements use. */
     public static Blueprint get(String id) {
-        return all().get(id);
+        Blueprint b = all().get(id);
+        return b != null ? b : settlementOnly.get(id);
     }
 
-    private static Map<String, Blueprint> load() {
+    private static Map<String, Blueprint> load(String list) {
         Map<String, Blueprint> map = new LinkedHashMap<>();
         JsonObject index = read("index");
-        if (index == null) return map;
-        for (JsonElement e : index.getAsJsonArray("blueprints")) {
+        if (index == null || !index.has(list)) return map;
+        for (JsonElement e : index.getAsJsonArray(list)) {
             String id = e.getAsString();
             try {
                 JsonObject json = read(id);

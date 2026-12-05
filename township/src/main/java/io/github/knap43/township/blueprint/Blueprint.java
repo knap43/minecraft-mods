@@ -94,6 +94,18 @@ public final class Blueprint {
         return out;
     }
 
+    /** How many layers lie below the clicked ground. */
+    public int groundLayers() {
+        return ground;
+    }
+
+    /** Local positions of every block of {@code block} in the design. */
+    public List<BlockPos> find(Block block) {
+        List<BlockPos> out = new ArrayList<>();
+        for (Entry e : entries) if (e.state.is(block)) out.add(e.local);
+        return out;
+    }
+
     /** Footprint corners (inclusive) of the blueprint placed at {@code origin}. */
     public BlockPos[] bounds(BlockPos origin, Rotation rotation) {
         BlockPos a = toWorld(origin, rotation, BlockPos.ZERO);

@@ -45,11 +45,13 @@ public final class WorkerAI {
             data.status = "Waiting for a job";
             return release(villager, data, level);
         }
-        if (level.getDayTime() % 24000L >= WORK_END) {
+        // Guards keep the watch through the night and stand their ground when danger comes.
+        boolean guard = data.job == Job.GUARD;
+        if (!guard && level.getDayTime() % 24000L >= WORK_END) {
             data.status = "Off duty for the night";
             return release(villager, data, level);
         }
-        if (inDanger(villager, data, level)) {
+        if (!guard && inDanger(villager, data, level)) {
             data.status = "Taking cover";
             return release(villager, data, level);
         }
@@ -66,7 +68,7 @@ public final class WorkerAI {
             villager.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
             villager.getBrain().eraseMemory(MemoryModuleType.PATH);
             villager.getNavigation().stop();
-            villager.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+            if (!guard) villager.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
         }
         if (data.behavior == null || data.behaviorJob != data.job) {
             if (data.behavior != null && data.context != null) data.behavior.stop(data.context);
@@ -114,12 +116,13 @@ public final class WorkerAI {
 
     /** Lets a villager go: its satchel spills and it becomes an ordinary villager again. */
     public static void dismiss(Villager villager, WorkerData data, ServerLevel level) {
+        // Released first, so a guard packs its weapon and armour into the satchel before it spills.
+        release(villager, data, level);
         for (int i = 0; i < data.inventory.getSlots(); i++) {
             ItemStack s = data.inventory.getStackInSlot(i);
             if (!s.isEmpty()) villager.spawnAtLocation(s.copy());
             data.inventory.setStackInSlot(i, ItemStack.EMPTY);
         }
-        release(villager, data, level);
         villager.removeData(TownshipRegistry.WORKER);
         Professions.restore(villager, data, level);
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntity(villager,

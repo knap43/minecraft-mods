@@ -14,7 +14,9 @@ public enum Job {
     MINER("Miner", "toolsmith", SiteType.QUARRY, MinerJob::new, new ItemStack(Items.IRON_PICKAXE)),
     FARMER("Farmer", "farmer", SiteType.FARM, FarmerJob::new, new ItemStack(Items.IRON_HOE)),
     HERDER("Herder", "shepherd", SiteType.PASTURE, HerderJob::new, new ItemStack(Items.SHEARS)),
-    FISHER("Fisher", "fisherman", SiteType.FISHERY, FisherJob::new, new ItemStack(Items.FISHING_ROD));
+    FISHER("Fisher", "fisherman", SiteType.FISHERY, FisherJob::new, new ItemStack(Items.FISHING_ROD)),
+    /** Arms itself from the stockpile; its weapon is its own, not a tool shown in hand. */
+    GUARD("Guard", "weaponsmith", null, GuardJob::new, ItemStack.EMPTY);
 
     public final String label;
     /** The vanilla profession whose working clothes the job wears. */

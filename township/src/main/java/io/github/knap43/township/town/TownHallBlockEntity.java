@@ -38,6 +38,11 @@ public class TownHallBlockEntity extends BlockEntity {
     @Nullable
     private UUID owner;
     private String ownerName = "";
+    /** A generated settlement's name and size; empty for a town a player founded. */
+    private String settlementName = "";
+    private int tier = -1;
+    /** Who has struck the town's people lately, and until when it is held against them. Not saved. */
+    private final Map<UUID, Long> hostiles = new java.util.HashMap<>();
     private final List<WorkSite> sites = new ArrayList<>();
     private final List<ConstructionOrder> orders = new ArrayList<>();
     private int nextId = 1;
@@ -64,6 +69,49 @@ public class TownHallBlockEntity extends BlockEntity {
         this.owner = owner;
         this.ownerName = name;
         setChanged();
+    }
+
+    /** True for a generated settlement that governs itself, answering to no player. */
+    public boolean isSettlement() {
+        return owner == null && !settlementName.isEmpty();
+    }
+
+    public String settlementName() {
+        return settlementName;
+    }
+
+    /** The settlement's size as a {@code SettlementTier} index, or -1 for a player's town. */
+    public int tier() {
+        return tier;
+    }
+
+    /** Who the town answers to, as shown on its screen: its owner, or its own name if it is free. */
+    public String displayName() {
+        return owner != null || settlementName.isEmpty() ? ownerName : settlementName;
+    }
+
+    /** Sets up a generated settlement's hall: its name, size and work sites. */
+    public void foundSettlement(String name, int tier, List<WorkSite> sites) {
+        this.settlementName = name;
+        this.tier = tier;
+        this.sites.clear();
+        this.sites.addAll(sites);
+        for (WorkSite s : sites) nextId = Math.max(nextId, s.id + 1);
+        setChanged();
+    }
+
+    public void markHostile(UUID who, long until) {
+        hostiles.merge(who, until, Math::max);
+    }
+
+    public boolean isHostile(net.minecraft.world.entity.Entity e, long now) {
+        Long until = hostiles.get(e.getUUID());
+        if (until == null) return false;
+        if (until < now) {
+            hostiles.remove(e.getUUID());
+            return false;
+        }
+        return true;
     }
 
     // ---- sites and orders ------------------------------------------------------------------
@@ -219,6 +267,10 @@ public class TownHallBlockEntity extends BlockEntity {
         super.saveAdditional(tag, registries);
         if (owner != null) tag.putUUID("owner", owner);
         tag.putString("ownerName", ownerName);
+        if (!settlementName.isEmpty()) {
+            tag.putString("settlement", settlementName);
+            tag.putInt("tier", tier);
+        }
         tag.putInt("nextId", nextId);
         ListTag siteList = new ListTag();
         for (WorkSite s : sites) siteList.add(s.save());
@@ -233,6 +285,8 @@ public class TownHallBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         owner = tag.hasUUID("owner") ? tag.getUUID("owner") : null;
         ownerName = tag.getString("ownerName");
+        settlementName = tag.getString("settlement");
+        tier = tag.contains("tier") ? tag.getInt("tier") : -1;
         nextId = Math.max(1, tag.getInt("nextId"));
         sites.clear();
         for (Tag t : tag.getList("sites", Tag.TAG_COMPOUND)) sites.add(WorkSite.load((CompoundTag) t));

@@ -2,6 +2,7 @@ package io.github.knap43.township;
 
 import io.github.knap43.township.appearance.PlayerLook;
 import io.github.knap43.township.network.TownshipNetwork;
+import io.github.knap43.township.worker.GuardJob;
 import io.github.knap43.township.worker.Job;
 import io.github.knap43.township.worker.WorkerData;
 import net.minecraft.tags.DamageTypeTags;
@@ -54,10 +55,15 @@ public final class ServerEvents {
         if (event.getEntity() instanceof ServerPlayer player) PacketDistributor.sendToAllPlayers(TownshipNetwork.syncOf(player));
     }
 
-    /** Miners shrug off falls into their pit, blocks shifting onto them and flooded tunnels. */
+    /**
+     * A struck villager raises the alarm for the guards. Miners shrug off falls into their pit,
+     * blocks shifting onto them and flooded tunnels.
+     */
     @SubscribeEvent
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
-        if (!(event.getEntity() instanceof Villager v) || v.level().isClientSide || !v.hasData(TownshipRegistry.WORKER)) return;
+        if (!(event.getEntity() instanceof Villager v) || v.level().isClientSide) return;
+        GuardJob.alarm((net.minecraft.server.level.ServerLevel) v.level(), v, event.getSource().getEntity());
+        if (!v.hasData(TownshipRegistry.WORKER)) return;
         WorkerData d = v.getData(TownshipRegistry.WORKER);
         if (!d.hired() || d.job != Job.MINER) return;
         if (event.getSource().is(DamageTypeTags.IS_FALL) || event.getSource().is(DamageTypeTags.IS_DROWNING)
