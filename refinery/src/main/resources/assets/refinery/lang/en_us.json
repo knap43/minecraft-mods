@@ -1,0 +1,11 @@
+{
+  "block.refinery.refinery_controller": "Refinery Controller",
+  "block.refinery.refinery_controller.tooltip.1": "Lay a 3\u00d73 floor of stone bricks, then two rings of four on it round a hollow centre.",
+  "block.refinery.refinery_controller.tooltip.2": "This block takes the place of one wall in the lower ring, facing out.",
+  "container.refinery.refinery": "Refinery",
+  "gui.refinery.mode.coal": "Make: Coal",
+  "gui.refinery.mode.iron": "Make: Iron",
+  "gui.refinery.mode.tooltip": "Refines %s cobblestone into one %s. Click to switch.",
+  "gui.refinery.incomplete": "Incomplete",
+  "gui.refinery.incomplete.tooltip": "The refinery is not built. It needs a 3\u00d73 floor of stone bricks under it, and two rings of four stone bricks above that floor round a hollow centre, with this controller as one of the lower walls. A hopper may stand under the controller to collect the output."
+}

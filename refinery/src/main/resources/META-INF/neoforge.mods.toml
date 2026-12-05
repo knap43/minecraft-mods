@@ -1,0 +1,28 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "refinery"
+version = "1.0.0"
+displayName = "Refinery"
+authors = "knap43"
+credits = "Controller textures from Alloy Forgery (MIT)"
+description = '''
+Build a stone-brick refinery round a Refinery Controller and feed it cobblestone:
+it slowly refines four into a lump of coal, or eight into an iron ingot.
+'''
+
+[[dependencies.refinery]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.refinery]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.21.2)"
+ordering = "NONE"
+side = "BOTH"

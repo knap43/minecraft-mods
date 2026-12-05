@@ -1,0 +1,6 @@
+{
+  "parent": "refinery:block/refinery_controller",
+  "textures": {
+    "front": "refinery:block/refinery_controller_front_on"
+  }
+}

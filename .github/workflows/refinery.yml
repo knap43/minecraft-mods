@@ -1,0 +1,53 @@
+name: Refinery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'refinery/**'
+      - '.github/workflows/refinery.yml'
+    tags: ['refinery-v*']
+  pull_request:
+    paths:
+      - 'refinery/**'
+      - '.github/workflows/refinery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: refinery
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew build
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: refinery
+          path: refinery/build/libs/*.jar
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/refinery-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Refinery ${{ github.ref_name }}
+          files: refinery/build/libs/*.jar
+          generate_release_notes: true
