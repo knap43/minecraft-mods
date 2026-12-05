@@ -99,6 +99,11 @@ public final class Assembly {
         return !s.isAir() && !(s.getBlock() instanceof LiquidBlock) && (!s.canBeReplaced() || CarStructure.isBogie(s));
     }
 
+    /** How far, in blocks, a bogie may stand from the rails it is to be set on. */
+    private static final double TRACK_REACH = 2.5;
+    /** The least cosine between the track and the assembler's facing: about 45 degrees either way, so diagonals pass. */
+    private static final double MIN_ALIGNMENT = 0.7;
+
     /**
      * Lifts everything joined to the assembler at {@code origin} off the track as one car, its front the way the
      * assembler faces. The car is whatever stands on the bogies' layer or above it and connects to the
@@ -160,20 +165,20 @@ public final class Assembly {
         if (!s.analyse()) return Result.fail("need_two_bogies");
         if (s.maxZ - s.minZ + 1 > CarStructure.MAX_LENGTH) return Result.fail("car_too_long", CarStructure.MAX_LENGTH);
 
-        // The bogies must stand on straight track running the same way.
+        // The bogies must stand on or near track running roughly the same way; the car settles onto the rails.
         TrackGraph g = TrackData.get(level).graph();
         Vec3 axis = new Vec3(fx, 0, fz);
         for (BlockPos b : bogies) {
-            TrackGraph.SegmentHit hit = g.segmentNear(TrackPlanner.groundPoint(b.below()), 1.0);
+            TrackGraph.SegmentHit hit = g.segmentNear(TrackPlanner.groundPoint(b.below()), TRACK_REACH);
             if (hit == null) return Result.fail("bogie_off_track", at(b));
-            if (Math.abs(hit.segment().curve.tangentAt(hit.s()).normalize().dot(axis)) < 0.97)
+            if (Math.abs(hit.segment().curve.tangentAt(hit.s()).normalize().dot(axis)) < MIN_ALIGNMENT)
                 return Result.fail("bogie_crooked", at(b));
         }
 
         // Where the car will stand: its middle is halfway between the end bogies.
         BlockPos front = worldOf.get(new BlockPos(0, 0, s.bogieFrontZ)), rear = worldOf.get(new BlockPos(0, 0, s.bogieRearZ));
         Vec3 mid = TrackPlanner.groundPoint(front.below()).add(TrackPlanner.groundPoint(rear.below())).scale(0.5);
-        TrackGraph.SegmentHit hit = g.segmentNear(mid, 1.0);
+        TrackGraph.SegmentHit hit = g.segmentNear(mid, TRACK_REACH);
         if (hit == null) return Result.fail("bogie_off_track", at(front));
         TrackGraph.Segment seg = hit.segment();
         boolean fwd = axis.dot(seg.curve.tangentAt(hit.s())) >= 0;
