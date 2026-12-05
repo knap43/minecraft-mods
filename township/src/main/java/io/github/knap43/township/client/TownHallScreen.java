@@ -44,17 +44,36 @@ public class TownHallScreen extends Screen {
     private final Map<Blueprint, String> searchText = new java.util.HashMap<>();
 
     /** One line of the construction list: a heading, an order, or a catalogue entry. */
-    private record ConstructionRow(String heading, TownSnapshot.OrderRow order, Blueprint blueprint) {
+    private record ConstructionRow(String heading, TownSnapshot.OrderRow order, Blueprint blueprint, String group, int count) {
+        ConstructionRow(String heading, TownSnapshot.OrderRow order, Blueprint blueprint) {
+            this(heading, order, blueprint, null, 0);
+        }
     }
+
+    /** Catalogue groups the player has opened; kept for the session. */
+    private static final java.util.Set<String> OPEN_GROUPS = new java.util.HashSet<>();
+    /** The construction tab as it was when the map was opened from it, to come back to. */
+    private static String keptQuery = "";
+    private static int keptScroll;
+    private static boolean returning;
+    private static final int THUMB = 20;
 
     public TownHallScreen(TownSnapshot snapshot) {
         this(snapshot, 0);
+        returning = false;
+        query = "";
+        scroll = 0;
     }
 
     public TownHallScreen(TownSnapshot snapshot, int tab) {
         super(Component.translatable("screen.township.town_hall"));
         this.snap = snapshot;
         this.tab = tab;
+        if (returning && tab == 2) {
+            query = keptQuery;
+            scroll = keptScroll;
+        }
+        returning = false;
     }
 
     BlockPos hall() {
@@ -198,7 +217,18 @@ public class TownHallScreen extends Screen {
         }
         rows.add(new ConstructionRow("screen.township.catalogue", null, null));
         int before = rows.size();
-        for (Blueprint b : Blueprints.all().values()) if (matches(b)) rows.add(new ConstructionRow(null, null, b));
+        // Township's own blueprints first, then each group under a heading that opens and closes.
+        java.util.Map<String, List<Blueprint>> groups = new java.util.LinkedHashMap<>();
+        for (Blueprint b : Blueprints.all().values()) {
+            if (!matches(b)) continue;
+            if (b.group.isEmpty()) rows.add(new ConstructionRow(null, null, b));
+            else groups.computeIfAbsent(b.group, k -> new ArrayList<>()).add(b);
+        }
+        boolean searching = !query.isBlank();
+        for (java.util.Map.Entry<String, List<Blueprint>> g : groups.entrySet()) {
+            rows.add(new ConstructionRow(null, null, null, g.getKey(), g.getValue().size()));
+            if (searching || OPEN_GROUPS.contains(g.getKey())) for (Blueprint b : g.getValue()) rows.add(new ConstructionRow(null, null, b));
+        }
         if (rows.size() == before) rows.add(new ConstructionRow("screen.township.no_match", null, null));
         return rows;
     }
@@ -216,6 +246,7 @@ public class TownHallScreen extends Screen {
             search = new EditBox(font, 0, 0, 0, 0, Component.translatable("screen.township.search"));
             search.setHint(Component.translatable("screen.township.search").withStyle(ChatFormatting.DARK_GRAY));
             search.setMaxLength(64);
+            search.setValue(query);
             search.setResponder(text -> {
                 if (text.equals(query)) return;
                 query = text;
@@ -234,7 +265,12 @@ public class TownHallScreen extends Screen {
                         b -> send(TownActions.CANCEL_ORDER, r.order.id())).bounds(left + W - 62, y, 54, 20).build());
             } else if (r.blueprint != null) {
                 addRenderableWidget(Button.builder(Component.translatable("screen.township.place"),
-                        b -> minecraft.setScreen(PlannerScreen.forBuilding(snap, 2, r.blueprint))).bounds(left + W - 62, y, 54, 20).build());
+                        b -> {
+                            keptQuery = query;
+                            keptScroll = scroll;
+                            returning = true;
+                            minecraft.setScreen(PlannerScreen.forBuilding(snap, 2, r.blueprint));
+                        }).bounds(left + W - 62, y, 54, 20).build());
             }
         }
     }
@@ -310,6 +346,7 @@ public class TownHallScreen extends Screen {
     }
 
     private void renderConstruction(GuiGraphics g, int mouseX, int mouseY) {
+        BlueprintThumbnails.newFrame();
         List<ConstructionRow> rows = constructionRows();
         Blueprint hovered = null;
         for (int i = 0; i < visibleRows() && scroll + i < rows.size(); i++) {
@@ -317,6 +354,12 @@ public class TownHallScreen extends Screen {
             int y = listTop() + i * ROW;
             if (r.heading != null) {
                 g.drawString(font, Component.translatable(r.heading).withStyle(ChatFormatting.BOLD), left + 10, y + 7, 0xFFE8C880);
+            } else if (r.group != null) {
+                boolean open = !query.isBlank() || OPEN_GROUPS.contains(r.group);
+                if (query.isBlank() && mouseX >= left + 4 && mouseX < left + W - 4 && mouseY >= y && mouseY < y + ROW) {
+                    g.fill(left + 6, y + 1, left + W - 8, y + ROW - 1, 0x30FFFFFF);
+                }
+                g.drawString(font, (open ? "▾ " : "▸ ") + r.group + "  (" + r.count + ")", left + 12, y + 7, 0xFFE8C880);
             } else if (r.order != null) {
                 Blueprint b = Blueprints.get(r.order.blueprint());
                 int barW = 90, barX = left + W - 66 - 34 - barW;
@@ -327,8 +370,15 @@ public class TownHallScreen extends Screen {
                 g.drawString(font, fit(r.order.status(), W - 90), left + 12, y + 11, 0xFF9A9080);
             } else if (r.blueprint != null) {
                 Blueprint b = r.blueprint;
-                g.drawString(font, b.name, left + 12, y + 1, 0xFFFFFFFF);
-                g.drawString(font, fit(b.sizeX + "×" + b.sizeY + "×" + b.sizeZ + "  ·  " + b.description, W - 84), left + 12, y + 11, 0xFF9A9080);
+                int textX = left + 12 + THUMB + 4;
+                ResourceLocation thumb = BlueprintThumbnails.get(b, THUMB);
+                if (thumb != null) {
+                    RenderSystem.enableBlend();
+                    g.blit(thumb, left + 12, y + 1, 0, 0, THUMB, THUMB, THUMB, THUMB);
+                    RenderSystem.disableBlend();
+                }
+                g.drawString(font, fit(b.name, left + W - 66 - textX), textX, y + 1, 0xFFFFFFFF);
+                g.drawString(font, fit(b.sizeX + "×" + b.sizeY + "×" + b.sizeZ + "  ·  " + b.description, left + W - 66 - textX), textX, y + 11, 0xFF9A9080);
                 if (mouseX >= left + 8 && mouseX < left + W - 66 && mouseY >= y && mouseY < y + ROW) hovered = b;
             }
         }
@@ -378,6 +428,25 @@ public class TownHallScreen extends Screen {
     }
 
     // ---- input -----------------------------------------------------------------------------
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (super.mouseClicked(mouseX, mouseY, button)) return true;
+        // A group's heading opens or closes it.
+        if (tab == 2 && button == 0 && query.isBlank() && mouseX >= left + 4 && mouseX < left + W - 4 && mouseY >= listTop()) {
+            int i = (int) ((mouseY - listTop()) / ROW);
+            List<ConstructionRow> rows = constructionRows();
+            if (i < visibleRows() && scroll + i < rows.size() && rows.get(scroll + i).group != null) {
+                String group = rows.get(scroll + i).group;
+                if (!OPEN_GROUPS.remove(group)) OPEN_GROUPS.add(group);
+                minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                rebuildWidgets();
+                return true;
+            }
+        }
+        return false;
+    }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {

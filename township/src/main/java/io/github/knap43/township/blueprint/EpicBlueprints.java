@@ -62,7 +62,10 @@ final class EpicBlueprints {
                 String id = "epic/" + style + "/" + stem.replaceFirst("^" + style + "_", "");
                 try (InputStream in = Files.newInputStream(p)) {
                     Blueprint b = convert(id, style, stem, NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap()));
-                    if (b != null) into.put(id, b);
+                    if (b != null) {
+                        b.group = title(style);
+                        into.put(id, b);
+                    }
                 } catch (Exception e) {
                     Township.LOG.error("Could not read Epic Structures' house {}", stem, e);
                 }

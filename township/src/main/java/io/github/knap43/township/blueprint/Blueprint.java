@@ -42,6 +42,8 @@ public final class Blueprint {
     public final String id;
     public final String name;
     public final String description;
+    /** The heading the catalogue files it under, such as "Plains"; empty for Township's own. */
+    public String group = "";
     public final int sizeX, sizeY, sizeZ;
     /** How many layers lie below the clicked ground, e.g. a bridge's piers. */
     final int ground;
