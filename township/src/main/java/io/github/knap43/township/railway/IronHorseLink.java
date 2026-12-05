@@ -24,6 +24,17 @@ final class IronHorseLink {
         return IHRegistry.TRACK.get();
     }
 
+    static Item stationItem() {
+        return IHRegistry.STATION_ITEM.get();
+    }
+
+    /** Puts up a station sign at {@code pos}, facing the track, named for the town it serves; trains turn back there. */
+    static void placeStation(ServerLevel level, net.minecraft.core.BlockPos pos, net.minecraft.core.Direction facing, String name) {
+        level.setBlock(pos, IHRegistry.STATION.get().defaultBlockState()
+                .setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, facing), net.minecraft.world.level.block.Block.UPDATE_ALL);
+        TrackData.get(level).putStation(pos, new TrackData.Station(name, 10, true));
+    }
+
     private static Curve curve(Waypoint a, Waypoint b) {
         return Curve.between(a.pos(), a.dir(), b.pos(), b.dir());
     }

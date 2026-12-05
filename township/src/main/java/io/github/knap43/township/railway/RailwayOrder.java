@@ -59,6 +59,10 @@ public final class RailwayOrder extends ConstructionOrder {
     private final List<Waypoint> waypoints;
     /** The stretch being built; all before it are laid. */
     private int piece;
+    /** Whether the station sign at this end of the line, and at the far end, is up. */
+    private boolean nearStation, farStation;
+    /** How far in from the end of the line a station stands, so a train stopping there clears the buffers. */
+    private static final double STATION_IN = 10;
 
     private List<Blueprint.Placement> works;
     private int worksPiece = -1;
@@ -308,7 +312,7 @@ public final class RailwayOrder extends ConstructionOrder {
 
     @Override
     public boolean uses(Item item) {
-        if (FILL.contains(item) || item == Railways.trackItem()) return true;
+        if (FILL.contains(item) || item == Railways.trackItem() || item == Railways.stationItem()) return true;
         return Woods.woodOf(item) != null && (new net.minecraft.world.item.ItemStack(item).is(ItemTags.PLANKS)
                 || new net.minecraft.world.item.ItemStack(item).is(ItemTags.LOGS));
     }
@@ -321,6 +325,8 @@ public final class RailwayOrder extends ConstructionOrder {
             track += IronHorseLink.cost(waypoints.get(i), waypoints.get(i + 1));
         }
         if (track > 0) out.merge(Railways.trackItem(), track, Integer::sum);
+        int stations = (nearStation ? 0 : 1) + (farStation || piece < pieces() - 1 - TRACK_AHEAD ? 0 : 1);
+        if (stations > 0) out.merge(Railways.stationItem(), stations, Integer::sum);
         return out;
     }
 
@@ -355,7 +361,63 @@ public final class RailwayOrder extends ConstructionOrder {
 
     @Override
     public boolean isComplete(ServerLevel level) {
-        return piece >= pieces();
+        return piece >= pieces() && nearStation && farStation;
+    }
+
+    // ---- stations ----------------------------------------------------------------------------
+
+    /**
+     * Which end's station is due: this end's once the first stretch is down, the far end's once the
+     * last is. Null when neither is.
+     */
+    @Nullable
+    public Boolean stationDue() {
+        if (piece >= 1 && !nearStation) return false;
+        if (piece >= pieces() && !farStation) return true;
+        return null;
+    }
+
+    /** The point on the line, a little in from its end, that the station at that end stands beside. */
+    public net.minecraft.world.phys.Vec3 stationPoint(boolean far) {
+        Waypoint w = far ? waypoints.get(waypoints.size() - 1) : waypoints.get(0);
+        double sign = far ? -1 : 1;
+        return w.pos().add(w.dx() * STATION_IN * sign, 0, w.dz() * STATION_IN * sign);
+    }
+
+    /**
+     * Puts up the station at one end, beside the line on firm ground, named for the town it serves.
+     *
+     * @return true if it went up; false if there was nowhere for it, in which case that end goes without
+     */
+    public boolean placeStation(ServerLevel level, boolean far, String name) {
+        Waypoint w = far ? waypoints.get(waypoints.size() - 1) : waypoints.get(0);
+        net.minecraft.world.phys.Vec3 p = stationPoint(far);
+        double perpX = -w.dz(), perpZ = w.dx();
+        int bedY = (int) Math.round(p.y);
+        BlockPos found = null;
+        Direction facing = Direction.NORTH;
+        search:
+        for (int dist = 3; dist <= 5; dist++) {
+            for (int side : new int[]{1, -1}) {
+                int x = (int) Math.floor(p.x + perpX * side * dist), z = (int) Math.floor(p.z + perpZ * side * dist);
+                for (int dy : new int[]{0, 1, -1}) {
+                    BlockPos pos = new BlockPos(x, bedY + dy, z);
+                    BlockState at = level.getBlockState(pos);
+                    if ((at.isAir() || at.canBeReplaced()) && at.getFluidState().isEmpty()
+                            && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)
+                            && level.getBlockState(pos.above()).isAir()) {
+                        found = pos;
+                        facing = Direction.getNearest(-perpX * side, 0, -perpZ * side);
+                        break search;
+                    }
+                }
+            }
+        }
+        if (far) farStation = true;
+        else nearStation = true;
+        if (found == null) return false;
+        IronHorseLink.placeStation(level, found, facing, name);
+        return true;
     }
 
     @Override
@@ -421,6 +483,8 @@ public final class RailwayOrder extends ConstructionOrder {
         tag.putLong("destination", destination.asLong());
         tag.putString("destinationName", destinationName);
         tag.putInt("piece", piece);
+        tag.putBoolean("nearStation", nearStation);
+        tag.putBoolean("farStation", farStation);
         ListTag list = new ListTag();
         for (Waypoint w : waypoints) list.add(w.save());
         tag.put("waypoints", list);
@@ -435,6 +499,8 @@ public final class RailwayOrder extends ConstructionOrder {
         RailwayOrder order = new RailwayOrder(tag.getInt("id"), BlockPos.of(tag.getLong("hall")), BlockPos.of(tag.getLong("destination")),
                 tag.getString("destinationName"), waypoints);
         order.piece = Math.max(0, Math.min(order.pieces(), tag.getInt("piece")));
+        order.nearStation = tag.getBoolean("nearStation");
+        order.farStation = tag.getBoolean("farStation");
         if (tag.contains("wood") && Woods.ALL.contains(tag.getString("wood"))) order.chooseWood(tag.getString("wood"));
         return order;
     }

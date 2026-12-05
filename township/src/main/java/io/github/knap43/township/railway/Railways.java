@@ -36,6 +36,10 @@ public final class Railways {
         return IronHorseLink.trackItem();
     }
 
+    public static Item stationItem() {
+        return IronHorseLink.stationItem();
+    }
+
     /** Keeps the chunks around {@code pos} loaded and ticking for the next quarter of a minute. */
     public static void keepLoaded(ServerLevel level, BlockPos pos) {
         io.github.knap43.township.town.Tickets.keepLoaded(level, pos);

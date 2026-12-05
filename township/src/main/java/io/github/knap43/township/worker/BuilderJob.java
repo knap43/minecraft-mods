@@ -239,6 +239,25 @@ final class BuilderJob implements JobBehavior {
             if (!travel(c, rail, rail.workSite())) c.walkTo(rail.workSite(), 4.0);
             return true;
         }
+        // A station sign at each end of the line, named for the town there.
+        Boolean far = rail.stationDue();
+        if (far != null) {
+            Item station = Railways.stationItem();
+            if (c.has(station)) {
+                BlockPos near = BlockPos.containing(rail.stationPoint(far));
+                String name = far ? rail.destinationName : c.town.townName().getString();
+                c.status("Putting up the station sign for " + name);
+                c.hold(new ItemStack(station));
+                if (travel(c, rail, near) || !c.walkTo(near, 5.0)) return true;
+                if (rail.placeStation(c.level, far, name)) {
+                    c.take(st -> st.is(station), 1);
+                    c.swing();
+                    c.level.playSound(null, near, SoundEvents.LANTERN_PLACE, SoundSource.BLOCKS, 0.8F, 1.0F);
+                }
+                c.town.setChanged();
+                return true;
+            }
+        }
         if (!rail.groundReady(c.level)) return false;
         Item track = Railways.trackItem();
         int need = rail.pieceTrack();

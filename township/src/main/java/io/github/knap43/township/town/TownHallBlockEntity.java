@@ -78,6 +78,8 @@ public class TownHallBlockEntity extends BlockEntity {
     public static final int CENSUS_INTERVAL = 200, ARRIVAL_INTERVAL = 2400;
     /** The latest count of villagers and beds in town. Not saved: counted afresh after loading. */
     private int townsfolk, beds;
+    /** Beds nobody has claimed, and villagers in town who have not found a bed yet. */
+    private int freeBeds, homeless;
     private long censusTime = Long.MIN_VALUE, lastArrival;
     /** The day the owner was last told the workers are hungry. Not saved. */
     private long hungerWarned = -1;
@@ -356,7 +358,9 @@ public class TownHallBlockEntity extends BlockEntity {
         if (!(level instanceof ServerLevel server) || server.getGameTime() % CENSUS_INTERVAL != 0) return;
         hall.census(server);
         long now = server.getGameTime();
-        if (hall.townsfolk >= hall.beds || now - hall.lastArrival < ARRIVAL_INTERVAL) return;
+        // Only a bed no villager has claimed is room for one more, counting those still looking for
+        // one: a villager away from town, or not loaded, keeps its claim on its bed.
+        if (hall.freeBeds <= hall.homeless || hall.townsfolk >= hall.beds || now - hall.lastArrival < ARRIVAL_INTERVAL) return;
         if (hall.welcomeNewcomer(server)) hall.lastArrival = now;
     }
 
@@ -399,16 +403,28 @@ public class TownHallBlockEntity extends BlockEntity {
         censusTime = level.getGameTime();
         BlockPos hall = getBlockPos();
         int r = io.github.knap43.township.Township.TOWN_RADIUS;
-        int count = 0;
+        int count = 0, free = 0;
         for (int cx = (hall.getX() - r) >> 4; cx <= (hall.getX() + r) >> 4; cx++) {
             for (int cz = (hall.getZ() - r) >> 4; cz <= (hall.getZ() + r) >> 4; cz++) {
                 if (!level.hasChunk(cx, cz)) continue;
-                count += (int) level.getPoiManager().getInChunk(t -> t.is(PoiTypes.HOME), new ChunkPos(cx, cz), PoiManager.Occupancy.ANY)
-                        .filter(p -> inTown(p.getPos()) && Math.abs(p.getPos().getY() - hall.getY()) <= 64).count();
+                for (var poi : level.getPoiManager().getInChunk(t -> t.is(PoiTypes.HOME), new ChunkPos(cx, cz), PoiManager.Occupancy.ANY).toList()) {
+                    if (!inTown(poi.getPos()) || Math.abs(poi.getPos().getY() - hall.getY()) > 64) continue;
+                    count++;
+                    if (poi.hasSpace()) free++;
+                }
             }
         }
         beds = count;
-        townsfolk = level.getEntitiesOfClass(Villager.class, new AABB(hall).inflate(r, 64, r), v -> v.isAlive() && inTown(v.blockPosition())).size();
+        freeBeds = free;
+        List<Villager> folk = level.getEntitiesOfClass(Villager.class, new AABB(hall).inflate(r, 64, r), v -> v.isAlive() && inTown(v.blockPosition()));
+        // Hired villagers out of town, such as railway builders and soldiers, still live here.
+        int out = 0;
+        for (Away a : away.values()) if (!inTown(a.pos)) out++;
+        townsfolk = folk.size() + out;
+        homeless = 0;
+        for (Villager v : folk) {
+            if (v.getBrain().getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.HOME).isEmpty()) homeless++;
+        }
     }
 
     /** Tells the owner, once a day at most, that the workers have nothing to eat. */
@@ -432,6 +448,7 @@ public class TownHallBlockEntity extends BlockEntity {
         v.setVillagerData(v.getVillagerData().setType(VillagerType.byBiome(level.getBiome(spot))));
         level.addFreshEntityWithPassengers(v);
         townsfolk++;
+        homeless++;
         if (owner != null && level.getServer().getPlayerList().getPlayer(owner) instanceof ServerPlayer player) {
             player.sendSystemMessage(Component.translatable("message.township.newcomer", townsfolk, beds));
         }
