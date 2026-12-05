@@ -20,7 +20,19 @@ public final class Township {
         TownshipRegistry.register(modBus);
         io.github.knap43.township.settlement.SettlementRegistry.register(modBus);
         modBus.addListener(TownshipNetwork::register);
+        modBus.addListener(Township::addPacks);
         NeoForge.EVENT_BUS.register(ServerEvents.class);
+    }
+
+    /**
+     * Epic Structures raises villages of its own; with Township installed its buildings go into
+     * Township's settlements instead, so a pack that always sits on top switches its villages off.
+     * The pack's override only applies while Epic Structures is installed.
+     */
+    private static void addPacks(net.neoforged.neoforge.event.AddPackFindersEvent event) {
+        event.addPackFinders(id("compat/epic_structures"), net.minecraft.server.packs.PackType.SERVER_DATA,
+                net.minecraft.network.chat.Component.literal("Township: Epic Structures villages"),
+                net.minecraft.server.packs.repository.PackSource.BUILT_IN, true, net.minecraft.server.packs.repository.Pack.Position.TOP);
     }
 
     public static ResourceLocation id(String path) {

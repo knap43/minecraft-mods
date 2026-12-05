@@ -216,12 +216,7 @@ public class BuildingPiece extends StructurePiece {
             if (stocked && level.getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container) {
                 container.setLootTable(STORES, random.nextLong());
             }
-            if (!townName.isEmpty() && state.is(TownshipRegistry.TOWN_HALL.get())
-                    && level.getBlockEntity(pos) instanceof TownHallBlockEntity town) {
-                List<WorkSite> workSites = new ArrayList<>();
-                for (Site s : sites) workSites.add(new WorkSite(s.id(), s.type(), s.min(), s.max()));
-                town.foundSettlement(townName, tier.ordinal(), workSites);
-            }
+            if (!townName.isEmpty() && state.is(TownshipRegistry.TOWN_HALL.get())) Residents.foundHall(level, pos, townName, tier, sites);
         }
 
         settle(level, random, blueprint, chunkBox);
@@ -250,58 +245,6 @@ public class BuildingPiece extends StructurePiece {
         boolean penned = blueprintId.equals("animal_pen");
         BlockPos local = new BlockPos(blueprint.sizeX / 2, blueprint.groundLayers() + 1, penned ? blueprint.sizeZ / 2 : blueprint.sizeZ - 1);
         BlockPos column = blueprint.toWorld(origin, rotation, local);
-        if (!chunkBox.isInside(column)) return;
-        BlockPos spot = footing(level, column);
-        ServerLevel server = level.getLevel();
-        for (Resident r : residents) {
-            Mob mob = switch (r.role()) {
-                case GOLEM -> EntityType.IRON_GOLEM.create(server);
-                case SHEEP -> EntityType.SHEEP.create(server);
-                case COW -> EntityType.COW.create(server);
-                case PIG -> EntityType.PIG.create(server);
-                default -> EntityType.VILLAGER.create(server);
-            };
-            if (mob == null) continue;
-            mob.moveTo(spot.getX() + 0.3 + random.nextDouble() * 0.4, spot.getY(), spot.getZ() + 0.3 + random.nextDouble() * 0.4,
-                    random.nextFloat() * 360.0F, 0.0F);
-            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), MobSpawnType.STRUCTURE, null);
-            mob.setPersistenceRequired();
-            if (mob instanceof IronGolem golem) golem.setPlayerCreated(false);
-            if (mob instanceof Villager villager) {
-                villager.setVillagerData(villager.getVillagerData().setType(VillagerType.byBiome(level.getBiome(spot))));
-                Job job = jobOf(r.role());
-                if (job != null && hall != null) {
-                    WorkerData data = new WorkerData();
-                    data.hall = hall;
-                    data.job = job;
-                    data.site = r.site();
-                    villager.setData(TownshipRegistry.WORKER, data);
-                    if (job == Job.GUARD) GuardGear.outfit(villager, tier.ordinal());
-                }
-            }
-            level.addFreshEntityWithPassengers(mob);
-        }
-    }
-
-    @Nullable
-    private static Job jobOf(String role) {
-        try {
-            return Job.valueOf(role);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
-    /** The first place in {@code column}, from the building's floor up, with room to stand. */
-    private BlockPos footing(WorldGenLevel level, BlockPos column) {
-        BlockPos.MutableBlockPos m = column.mutable();
-        for (int i = 0; i < 16; i++, m.move(Direction.UP)) {
-            if (level.getBlockState(m).getCollisionShape(level, m).isEmpty()
-                    && level.getBlockState(m.above()).getCollisionShape(level, m.above()).isEmpty()
-                    && level.getFluidState(m).isEmpty()) {
-                return m.immutable();
-            }
-        }
-        return column;
+        if (chunkBox.isInside(column)) Residents.spawn(level, random, column, residents, hall, tier);
     }
 }

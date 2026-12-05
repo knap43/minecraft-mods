@@ -4,6 +4,7 @@
   "package": "io.github.knap43.township.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "SinglePoolElementAccessor",
     "VillagerMixin"
   ],
   "client": [

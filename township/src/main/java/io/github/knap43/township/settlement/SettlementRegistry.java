@@ -19,6 +19,8 @@ public final class SettlementRegistry {
             PIECES.register("building", () -> (StructurePieceType.ContextlessType) BuildingPiece::new);
     public static final DeferredHolder<StructurePieceType, StructurePieceType> GROUND =
             PIECES.register("ground", () -> (StructurePieceType.ContextlessType) GroundPiece::new);
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> MARKER =
+            PIECES.register("marker", () -> (StructurePieceType.ContextlessType) MarkerPiece::new);
 
     private SettlementRegistry() {
     }

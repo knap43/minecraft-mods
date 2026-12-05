@@ -1,0 +1,6 @@
+{
+  "type": "township:settlement",
+  "biomes": [],
+  "step": "surface_structures",
+  "spawn_overrides": {}
+}

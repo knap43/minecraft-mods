@@ -1,0 +1,14 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:mod_loaded", "modid": "mr_epic_structuresvillagesstandaloneedition" }
+  ],
+  "structures": [
+    { "structure": "township:dormant", "weight": 1 }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 50387312,
+    "spacing": 70,
+    "separation": 30
+  }
+}

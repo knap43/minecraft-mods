@@ -8,6 +8,20 @@ import io.github.knap43.township.worker.Job;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
+import net.minecraft.world.level.levelgen.structure.pools.DimensionPadding;
+import net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement;
+import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
+import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
+import java.util.LinkedHashMap;
+import java.util.Optional;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.biome.Biome;
@@ -85,6 +99,14 @@ final class SettlementPlanner {
         limit = tier.radius;
         wood = woodOf(biome);
 
+        // With Epic Structures installed, its villages are the settlements' bodies; Township adds the rest.
+        List<StructurePiece> epic = planEpic(biome);
+        if (epic != null) return epic;
+        taken.clear();
+        ground.clear();
+        buildings.clear();
+        counts.clear();
+
         List<Street> streets = streets();
         for (Street s : streets) {
             taken.add(s.alongX ? new BoundingBox(s.from, 0, s.fixed - 1, s.to, 0, s.fixed + 1)
@@ -111,10 +133,114 @@ final class SettlementPlanner {
         fill(streets);
         for (Street s : streets) layStreet(s);
 
-        settle(hall, hallBlock);
+        hall.townName = settle(hallBlock, hall.residents, hall.sites, new ArrayList<>(), new ArrayList<>(), true, defaultOuter());
 
         List<StructurePiece> pieces = new ArrayList<>(ground);
         pieces.addAll(buildings);
+        return pieces;
+    }
+
+    // ---- Epic Structures -------------------------------------------------------------------
+
+    /** Which of Epic Structures' village styles suits the biome. */
+    private static String epicStyle(Holder<Biome> biome) {
+        if (biome.is(BiomeTags.HAS_VILLAGE_DESERT)) return "desert";
+        if (biome.is(BiomeTags.HAS_VILLAGE_SAVANNA)) return "savanna";
+        if (biome.is(BiomeTags.HAS_VILLAGE_SNOWY)) return "snowy";
+        if (biome.is(BiomeTags.HAS_VILLAGE_TAIGA)) return "taiga";
+        return "plains";
+    }
+
+    /**
+     * Lets Epic Structures lay out the village (square, streets, houses, fields, and the villagers,
+     * golems and cats it brings), then sets the town hall and its chests into the square, marks
+     * the fields and pens as work sites, and adds the guards, walls and workers a settlement of this
+     * size has. Returns null if Epic Structures is not installed or its village would not fit.
+     */
+    @Nullable
+    private List<StructurePiece> planEpic(Holder<Biome> biome) {
+        Optional<Holder.Reference<StructureTemplatePool>> pool = ctx.registryAccess().registryOrThrow(Registries.TEMPLATE_POOL)
+                .getHolder(ResourceKey.create(Registries.TEMPLATE_POOL,
+                        ResourceLocation.fromNamespaceAndPath("epic", "village/" + epicStyle(biome) + "/town_centers")));
+        if (pool.isEmpty()) return null;
+        int[] depth = {2, 4, 6, 7};
+        // Walled settlements keep the village inside their walls; open ones let it spread.
+        int reach = switch (tier) {
+            case HAMLET -> 40;
+            case VILLAGE -> 64;
+            case TOWN -> tier.radius;
+            case CITY -> CITY_WALL - 5;
+        };
+        Optional<Structure.GenerationStub> stub = JigsawPlacement.addPieces(ctx, pool.get(), Optional.empty(), depth[tier.ordinal()],
+                new BlockPos(cx, 0, cz), true, Optional.of(Heightmap.Types.WORLD_SURFACE_WG), reach, PoolAliasLookup.EMPTY,
+                DimensionPadding.ZERO, LiquidSettings.APPLY_WATERLOGGING);
+        if (stub.isEmpty()) return null;
+        List<StructurePiece> village = new ArrayList<>(stub.get().getPiecesBuilder().build().pieces());
+        if (village.isEmpty() || !(village.get(0) instanceof PoolElementStructurePiece square)) return null;
+        EpicTemplates.Square spot = EpicTemplates.square(ctx.structureTemplateManager(), square);
+        if (spot == null) return null;
+        centreY = stub.get().position().getY() - 1;
+
+        int minX = cx, maxX = cx, minZ = cz, maxZ = cz;
+        List<BuildingPiece.Site> sites = new ArrayList<>();
+        List<BuildingPiece.Resident> workers = new ArrayList<>();
+        List<MarkerPiece> markers = new ArrayList<>();
+        for (StructurePiece p : village) {
+            BoundingBox b = p.getBoundingBox();
+            taken.add(new BoundingBox(b.minX(), 0, b.minZ(), b.maxX(), 0, b.maxZ()));
+            minX = Math.min(minX, b.minX());
+            maxX = Math.max(maxX, b.maxX());
+            minZ = Math.min(minZ, b.minZ());
+            maxZ = Math.max(maxZ, b.maxZ());
+            if (!(p instanceof PoolElementStructurePiece piece)) continue;
+            // Its fields: the farmland of a building, or the plots lining a street.
+            List<BlockPos> farmland = EpicTemplates.farmland(ctx.structureTemplateManager(), piece);
+            if (farmland.size() >= 16) {
+                BoundingBox f = BoundingBox.encapsulatingPositions(farmland).orElseThrow();
+                BuildingPiece.Site site = new BuildingPiece.Site(SiteType.FARM, new BlockPos(f.minX(), b.minY() - 4, f.minZ()),
+                        new BlockPos(f.maxX(), b.maxY() + 2, f.maxZ()), sites.size() + 1);
+                sites.add(site);
+                int farmers = Math.min(3, 1 + farmland.size() / 120);
+                for (int i = 0; i < farmers; i++) workers.add(new BuildingPiece.Resident(Job.FARMER.name(), site.id()));
+            }
+            ResourceLocation id = EpicTemplates.location(piece);
+            String path = id == null ? "" : id.getPath();
+            if (path.contains("animal_pen") || path.contains("stable")) {
+                BuildingPiece.Site site = new BuildingPiece.Site(SiteType.PASTURE, new BlockPos(b.minX(), b.minY(), b.minZ()),
+                        new BlockPos(b.maxX(), b.minY() + 3, b.maxZ()), sites.size() + 1);
+                sites.add(site);
+                workers.add(new BuildingPiece.Resident(Job.HERDER.name(), site.id()));
+                MarkerPiece herd = new MarkerPiece(new BlockPos(b.getCenter().getX(), b.minY() + 1, b.getCenter().getZ()), Map.of(), tier);
+                herd.residents.addAll(livestock());
+                markers.add(herd);
+            }
+        }
+
+        Map<BlockPos, BlockState> hallBlocks = new LinkedHashMap<>();
+        hallBlocks.put(spot.hall(), TownshipRegistry.TOWN_HALL.get().defaultBlockState());
+        for (BlockPos c : spot.chests()) hallBlocks.put(c, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, spot.facing()));
+        MarkerPiece hall = new MarkerPiece(spot.stand(), hallBlocks, tier);
+        hall.stocked = true;
+
+        if (tier == SettlementTier.CITY) cityWalls();
+        else if (tier == SettlementTier.TOWN) palisade();
+        else if (tier == SettlementTier.VILLAGE) {
+            int[][] posts = {{cx, maxZ + 6}, {cx, minZ - 6}, {maxX + 6, cz}, {minX - 6, cz}};
+            Rotation[] facing = {Rotation.CLOCKWISE_180, Rotation.NONE, Rotation.CLOCKWISE_90, Rotation.COUNTERCLOCKWISE_90};
+            for (int i = 0; i < 4 && count("watchtower") == 0; i++) placeAt("watchtower", posts[i][0], posts[i][1], facing[i], false, false);
+        }
+
+        int outer = Math.max(Math.max(maxX - cx, cx - minX), Math.max(maxZ - cz, cz - minZ)) + 4;
+        if (walled()) outer = Math.max(outer, defaultOuter());
+        hall.hall = spot.hall();
+        hall.townName = settle(spot.hall(), hall.residents, hall.sites, sites, workers, false, outer);
+        for (MarkerPiece m : markers) m.hall = spot.hall();
+
+        List<StructurePiece> pieces = new ArrayList<>(village);
+        pieces.addAll(ground);
+        pieces.addAll(buildings);
+        pieces.addAll(markers);
+        pieces.add(hall);
         return pieces;
     }
 
@@ -227,18 +353,18 @@ final class SettlementPlanner {
             oz = fromEnd ? along - b[1].getZ() : along - b[0].getZ();
             ox = side < 0 ? edge - b[1].getX() : edge - b[0].getX();
         }
-        return placeAt(bp, ox, oz, rot, false);
+        return placeAt(bp, ox, oz, rot, false, true);
     }
 
     /** Places a building with its origin at the given column, on the ground there, if the spot will do. */
     @Nullable
-    private BuildingPiece placeAt(Blueprint bp, int x, int z, Rotation rot, boolean force) {
+    private BuildingPiece placeAt(Blueprint bp, int x, int z, Rotation rot, boolean force, boolean bounded) {
         BlockPos[] b = bp.bounds(new BlockPos(x, 0, z), rot);
         BoundingBox fp = new BoundingBox(b[0].getX(), 0, b[0].getZ(), b[1].getX(), 0, b[1].getZ());
         if (!force) {
             int limit = this.limit + (isField(bp.id) && !walled() ? FIELDS : 0);
-            if (Math.abs(fp.minX() - cx) > limit || Math.abs(fp.maxX() - cx) > limit
-                    || Math.abs(fp.minZ() - cz) > limit || Math.abs(fp.maxZ() - cz) > limit) return null;
+            if (bounded && (Math.abs(fp.minX() - cx) > limit || Math.abs(fp.maxX() - cx) > limit
+                    || Math.abs(fp.minZ() - cz) > limit || Math.abs(fp.maxZ() - cz) > limit)) return null;
             BoundingBox clearance = fp.inflatedBy(1);
             for (BoundingBox t : taken) {
                 if (clearance.minX() <= t.maxX() && clearance.maxX() >= t.minX()
@@ -263,8 +389,13 @@ final class SettlementPlanner {
 
     @Nullable
     private BuildingPiece placeAt(String id, int x, int z, Rotation rot, boolean force) {
+        return placeAt(id, x, z, rot, force, true);
+    }
+
+    @Nullable
+    private BuildingPiece placeAt(String id, int x, int z, Rotation rot, boolean force, boolean bounded) {
         Blueprint bp = Blueprints.get(id);
-        return bp == null ? null : placeAt(bp, x, z, rot, force);
+        return bp == null ? null : placeAt(bp, x, z, rot, force, bounded);
     }
 
     /** Where building has got to along one side of a street, working outwards from the middle. */
@@ -397,10 +528,10 @@ final class SettlementPlanner {
             }
         }
         int c = r - 4;
-        placeAt("watchtower", cx - c, cz - c, Rotation.NONE, false);
-        placeAt("watchtower", cx + c, cz - c, Rotation.NONE, false);
-        placeAt("watchtower", cx - c, cz + c, Rotation.CLOCKWISE_180, false);
-        placeAt("watchtower", cx + c, cz + c, Rotation.CLOCKWISE_180, false);
+        placeAt("watchtower", cx - c, cz - c, Rotation.NONE, false, false);
+        placeAt("watchtower", cx + c, cz - c, Rotation.NONE, false, false);
+        placeAt("watchtower", cx - c, cz + c, Rotation.CLOCKWISE_180, false, false);
+        placeAt("watchtower", cx + c, cz + c, Rotation.CLOCKWISE_180, false, false);
     }
 
     private void addPalisade(boolean alongX, int fixed, int from, int to) {
@@ -413,11 +544,18 @@ final class SettlementPlanner {
 
     // ---- people ----------------------------------------------------------------------------
 
-    /** Marks the work sites, decides who lives where, and hands it all to the hall. */
-    private void settle(BuildingPiece hall, BlockPos hallBlock) {
-        List<BuildingPiece.Site> sites = new ArrayList<>();
-        List<BuildingPiece.Resident> workers = new ArrayList<>();
-        int nextSite = 1;
+    /**
+     * Marks the work sites, decides who lives where, and hands it all to the hall.
+     *
+     * @param sites   work sites already found, such as the fields of another mod's village
+     * @param workers workers already called for at those sites
+     * @param golems  whether the hall keeps golems of its own (another mod's village brings its own)
+     * @param outer   how far out the settlement reaches, for placing its forest beyond it
+     * @return the settlement's name
+     */
+    private String settle(BlockPos hallBlock, List<BuildingPiece.Resident> hallResidents, List<BuildingPiece.Site> hallSites,
+                          List<BuildingPiece.Site> sites, List<BuildingPiece.Resident> workers, boolean golems, int outer) {
+        int nextSite = sites.size() + 1;
         for (BuildingPiece p : buildings) {
             p.hall = hallBlock;
             BlockPos[] b = Blueprints.get(p.blueprintId).bounds(p.origin, p.rotation);
@@ -432,12 +570,7 @@ final class SettlementPlanner {
                     BuildingPiece.Site site = new BuildingPiece.Site(SiteType.PASTURE, b[0].atY(y), b[1].atY(y + 2), nextSite++);
                     sites.add(site);
                     workers.add(new BuildingPiece.Resident(Job.HERDER.name(), site.id()));
-                    String animal = switch (random.nextInt(5)) {
-                        case 0, 1, 2 -> BuildingPiece.SHEEP;
-                        case 3 -> BuildingPiece.COW;
-                        default -> BuildingPiece.PIG;
-                    };
-                    for (int i = 0; i < 4; i++) p.residents.add(new BuildingPiece.Resident(animal, -1));
+                    p.residents.addAll(livestock());
                 }
                 case "watchtower", "stone_tower" -> p.residents.add(guard());
                 case "gatehouse" -> {
@@ -450,7 +583,7 @@ final class SettlementPlanner {
             }
         }
 
-        BuildingPiece.Site forest = tier == SettlementTier.HAMLET ? null : forest(nextSite);
+        BuildingPiece.Site forest = tier == SettlementTier.HAMLET ? null : forest(nextSite, outer);
         if (forest != null) {
             sites.add(forest);
             int woodcutters = tier == SettlementTier.CITY ? 2 : 1;
@@ -474,14 +607,34 @@ final class SettlementPlanner {
             }
         }
         // Anyone left without a home lodges at the hall, along with the hall's own guard and golems.
-        hall.residents.addAll(workers);
+        hallResidents.addAll(workers);
         int[] hallGuards = {1, 1, 2, 2};
-        for (int i = 0; i < hallGuards[tier.ordinal()]; i++) hall.residents.add(guard());
-        int golems = tier == SettlementTier.HAMLET ? random.nextInt(2) : tier.golems;
-        for (int i = 0; i < golems; i++) hall.residents.add(new BuildingPiece.Resident(BuildingPiece.GOLEM, -1));
+        for (int i = 0; i < hallGuards[tier.ordinal()]; i++) hallResidents.add(guard());
+        int golemCount = !golems ? 0 : tier == SettlementTier.HAMLET ? random.nextInt(2) : tier.golems;
+        for (int i = 0; i < golemCount; i++) hallResidents.add(new BuildingPiece.Resident(BuildingPiece.GOLEM, -1));
+        hallSites.addAll(sites);
+        return PlaceNames.generate(random, tier);
+    }
 
-        hall.townName = PlaceNames.generate(random, tier);
-        hall.sites.addAll(sites);
+    /** Four of one kind of farm animal, mostly sheep for their wool. */
+    private List<BuildingPiece.Resident> livestock() {
+        String animal = switch (random.nextInt(5)) {
+            case 0, 1, 2 -> BuildingPiece.SHEEP;
+            case 3 -> BuildingPiece.COW;
+            default -> BuildingPiece.PIG;
+        };
+        List<BuildingPiece.Resident> out = new ArrayList<>();
+        for (int i = 0; i < 4; i++) out.add(new BuildingPiece.Resident(animal, -1));
+        return out;
+    }
+
+    /** How far out a settlement of Township's own reaches. */
+    private int defaultOuter() {
+        return switch (tier) {
+            case CITY -> CITY_WALL + 6;
+            case TOWN -> tier.radius + 9;
+            default -> tier.radius + FIELDS + 2;
+        };
     }
 
     private static BuildingPiece.Resident guard() {
@@ -490,12 +643,7 @@ final class SettlementPlanner {
 
     /** A stretch of open country just outside the settlement for its woodcutters to fell and replant. */
     @Nullable
-    private BuildingPiece.Site forest(int id) {
-        int outer = switch (tier) {
-            case CITY -> CITY_WALL + 6;
-            case TOWN -> tier.radius + 9;
-            default -> tier.radius + FIELDS + 2;
-        };
+    private BuildingPiece.Site forest(int id, int outer) {
         int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         int start = random.nextInt(4);
         for (int i = 0; i < 4; i++) {

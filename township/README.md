@@ -41,6 +41,10 @@ Township's settlements take the place of vanilla villages, where villages would 
 
 Settlements are built of the wood that grows around them: spruce in taiga and snow, acacia in savanna, jungle wood in jungle, and so on. Their guards are better armed the larger the place, from leather and a stone sword in a hamlet to full iron in a city. Their farmers, herders and woodcutters work by day and go home to bed at night; their other folk live as ordinary villagers, take up the smithy's workstations and trade. A free settlement's hall cannot be claimed by opening it: only operators can look inside. Zombie villages went with the vanilla villages. `/locate structure township:settlement` finds the nearest settlement.
 
+### With Epic Structures: Villages
+
+If [Epic Structures: Villages](https://modrinth.com/mod/epic-structures-villages) is installed, settlements are built from its buildings instead of Township's own. Nothing of Epic Structures is shipped with Township; its buildings are borrowed from the installed mod, and without it Township falls back to its own. Epic Structures lays out the village (its square, streets, houses, fields and pens, with the villagers, golems and cats it brings), sized to the settlement. Township then sets the Town Hall and two stocked chests into the village square, marks Epic's fields and pens as farm and pasture sites with workers on them, and adds the guards, watchtower, palisade or city walls, and forest that a settlement of that size has. Epic Structures' own villages are switched off, by a data pack built into Township that only takes effect while Epic Structures is installed.
+
 ## Blueprints
 
 **Materials.** A blueprint's tooltip lists its raw materials, such as logs, cobblestone, andesite, wool, raw iron and coal. Builders use ready-made blocks from the stockpile when there are any. Anything else they make themselves from raw materials, following the game's own recipes: crafting, stonecutting and smelting, done on the spot with no furnace or fuel. They don't use recipes that recycle tools or armour or that smelt ore blocks.
