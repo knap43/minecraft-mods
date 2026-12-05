@@ -22,6 +22,8 @@
   "screen.township.mark_site": "Mark on map",
   "screen.township.under_construction": "Under construction",
   "screen.township.catalogue": "Blueprints",
+  "screen.township.search": "Search blueprints…",
+  "screen.township.no_match": "No blueprints match.",
   "screen.township.materials": "Raw materials",
   "screen.township.materials_hint": "Builders craft and smelt the rest themselves",
   "screen.township.no_villagers": "No villagers live near the town hall yet. Adult villagers within 32 blocks appear here, ready to be hired.",

@@ -12,6 +12,7 @@ import io.github.knap43.township.worker.Job;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -22,6 +23,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -36,6 +38,10 @@ public class TownHallScreen extends Screen {
     private final Map<String, Map<Item, Integer>> rawCache = new java.util.HashMap<>();
     private int tab, scroll, newSiteType, refreshTimer;
     private int left, top;
+    /** The construction tab's search box, kept across rebuilds so typing is not interrupted. */
+    private EditBox search;
+    private String query = "";
+    private final Map<Blueprint, String> searchText = new java.util.HashMap<>();
 
     /** One line of the construction list: a heading, an order, or a catalogue entry. */
     private record ConstructionRow(String heading, TownSnapshot.OrderRow order, Blueprint blueprint) {
@@ -58,6 +64,13 @@ public class TownHallScreen extends Screen {
     void update(TownSnapshot snapshot) {
         this.snap = snapshot;
         rebuildWidgets();
+    }
+
+    @Override
+    protected void rebuildWidgets() {
+        boolean typing = search != null && search.isFocused();
+        super.rebuildWidgets();
+        if (typing && tab == 2) setFocused(search);
     }
 
     @Override
@@ -184,11 +197,34 @@ public class TownHallScreen extends Screen {
             for (TownSnapshot.OrderRow o : snap.orders()) rows.add(new ConstructionRow(null, o, null));
         }
         rows.add(new ConstructionRow("screen.township.catalogue", null, null));
-        for (Blueprint b : Blueprints.all().values()) rows.add(new ConstructionRow(null, null, b));
+        int before = rows.size();
+        for (Blueprint b : Blueprints.all().values()) if (matches(b)) rows.add(new ConstructionRow(null, null, b));
+        if (rows.size() == before) rows.add(new ConstructionRow("screen.township.no_match", null, null));
         return rows;
     }
 
+    /** Whether every word of the search turns up in the blueprint's name, description or id. */
+    private boolean matches(Blueprint b) {
+        if (query.isBlank()) return true;
+        String text = searchText.computeIfAbsent(b, k -> (k.name + " " + k.description + " " + k.id.replace('_', ' ')).toLowerCase(Locale.ROOT));
+        for (String word : query.toLowerCase(Locale.ROOT).trim().split("\\s+")) if (!text.contains(word)) return false;
+        return true;
+    }
+
     private void initConstruction() {
+        if (search == null) {
+            search = new EditBox(font, 0, 0, 0, 0, Component.translatable("screen.township.search"));
+            search.setHint(Component.translatable("screen.township.search").withStyle(ChatFormatting.DARK_GRAY));
+            search.setMaxLength(64);
+            search.setResponder(text -> {
+                if (text.equals(query)) return;
+                query = text;
+                scroll = 0;
+                rebuildWidgets();
+            });
+        }
+        search.setRectangle(W - 16, 18, left + 8, top + H - 27);
+        addRenderableWidget(search);
         List<ConstructionRow> rows = constructionRows();
         for (int i = 0; i < visibleRows() && scroll + i < rows.size(); i++) {
             ConstructionRow r = rows.get(scroll + i);
