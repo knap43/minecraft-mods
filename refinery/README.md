@@ -35,4 +35,4 @@ sudo pacman -S --needed jdk21-openjdk
 
 ## Credits
 
-The controller's furnace mouth comes from Alloy Forgery's controller texture, set into vanilla stone bricks. Alloy Forgery is by glisco, Noaaan, LordDeatHunter and Blodhgarm, under the MIT licence; see `LICENSE-alloy-forgery-textures`.
+The controller is drawn with your resource pack's stone bricks; only its furnace mouth is its own, taken from Alloy Forgery's controller texture. Alloy Forgery is by glisco, Noaaan, LordDeatHunter and Blodhgarm, under the MIT licence; see `LICENSE-alloy-forgery-textures`.
