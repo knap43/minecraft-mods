@@ -1,6 +1,6 @@
 # Refinery
 
-NeoForge 1.21.1 mod. Build a stone-brick **refinery** round a **Refinery Controller** and feed it cobblestone: every ten seconds it refines **4 cobblestone into a lump of coal**, or **8 into an iron ingot**. Its screen holds nine stacks of cobblestone, and a button switches between coal and iron. It needs no fuel; while it works, its furnace mouth glows and crackles and smoke rises from the hollow centre.
+NeoForge 1.21.1 mod. Build a stone-brick **refinery** round a **Refinery Controller** and feed it cobblestone: every ten seconds it refines **4 cobblestone into a lump of coal**, or **8 into an iron ingot**. Its screen holds nine stacks of cobblestone and nine of output, and a button switches between coal and iron. It needs no fuel; while it works, its furnace mouth glows and crackles and smoke rises from the hollow centre.
 
 ## The structure
 

@@ -28,13 +28,14 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class RefineryBlockEntity extends BaseContainerBlockEntity implements WorldlyContainer {
     public static final int INPUT_COUNT = 9;
-    public static final int OUTPUT = INPUT_COUNT;
+    public static final int OUTPUT_COUNT = 9;
+    public static final int SLOT_COUNT = INPUT_COUNT + OUTPUT_COUNT;
     public static final int REFINE_TIME = 200;
     private static final int[] INPUT_SLOTS = java.util.stream.IntStream.range(0, INPUT_COUNT).toArray();
-    private static final int[] OUTPUT_SLOTS = {OUTPUT};
+    private static final int[] OUTPUT_SLOTS = java.util.stream.IntStream.range(INPUT_COUNT, SLOT_COUNT).toArray();
     private static final int STRUCTURE_CHECK_INTERVAL = 20;
 
-    private NonNullList<ItemStack> items = NonNullList.withSize(INPUT_COUNT + 1, ItemStack.EMPTY);
+    private NonNullList<ItemStack> items = NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
     private RefineryMode mode = RefineryMode.COAL;
     private int progress;
     private boolean formed;
@@ -123,8 +124,22 @@ public final class RefineryBlockEntity extends BaseContainerBlockEntity implemen
         if (cobblestone < mode.cost) {
             return false;
         }
-        ItemStack output = items.get(OUTPUT);
-        return output.isEmpty() || output.is(mode.result) && output.getCount() < output.getMaxStackSize();
+        return outputSlotFor(mode.result) >= 0;
+    }
+
+    /** The output slot the next item goes into: a stack of it with room left first, else an empty slot; -1 if full. */
+    private int outputSlotFor(net.minecraft.world.item.Item result) {
+        int empty = -1;
+        for (int slot = INPUT_COUNT; slot < SLOT_COUNT; slot++) {
+            ItemStack output = items.get(slot);
+            if (output.is(result) && output.getCount() < output.getMaxStackSize()) {
+                return slot;
+            }
+            if (output.isEmpty() && empty < 0) {
+                empty = slot;
+            }
+        }
+        return empty;
     }
 
     private void refine() {
@@ -137,11 +152,11 @@ public final class RefineryBlockEntity extends BaseContainerBlockEntity implemen
                 owed -= taken;
             }
         }
-        ItemStack output = items.get(OUTPUT);
-        if (output.isEmpty()) {
-            items.set(OUTPUT, new ItemStack(mode.result));
+        int slot = outputSlotFor(mode.result);
+        if (items.get(slot).isEmpty()) {
+            items.set(slot, new ItemStack(mode.result));
         } else {
-            output.grow(1);
+            items.get(slot).grow(1);
         }
     }
 
@@ -211,6 +226,6 @@ public final class RefineryBlockEntity extends BaseContainerBlockEntity implemen
 
     @Override
     public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
-        return slot == OUTPUT;
+        return slot >= INPUT_COUNT;
     }
 }
