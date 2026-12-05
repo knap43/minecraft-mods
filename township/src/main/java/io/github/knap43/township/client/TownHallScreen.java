@@ -176,6 +176,7 @@ public class TownHallScreen extends Screen {
             addRenderableWidget(b);
         }
         initRename();
+        if (tab != 0) jobMenuFor = null;
         scroll = Math.max(0, Math.min(scroll, Math.max(0, rowCount() - visibleRows())));
         switch (tab) {
             case 0 -> initWorkers();
@@ -221,6 +222,10 @@ public class TownHallScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if (jobMenuFor != null && key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+            jobMenuFor = null;
+            return true;
+        }
         if (renaming) {
             if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || key == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
                 finishRename(true);
@@ -252,6 +257,37 @@ public class TownHallScreen extends Screen {
         return left + W - 180;
     }
 
+    /** The worker whose job list is open, if any, and where the list is drawn. */
+    @org.jetbrains.annotations.Nullable
+    private UUID jobMenuFor;
+    private int jobMenuX, jobMenuY, jobMenuButtonY;
+    private static final int MENU_ROW = 12, MENU_W = 74;
+
+    /** The job under the mouse in the open list, or -1. */
+    private int jobMenuIndex(double mouseX, double mouseY) {
+        if (jobMenuFor == null || mouseX < jobMenuX || mouseX >= jobMenuX + MENU_W || mouseY < jobMenuY + 1) return -1;
+        int i = (int) ((mouseY - jobMenuY - 1) / MENU_ROW);
+        return i < Job.values().length ? i : -1;
+    }
+
+    private void renderJobMenu(GuiGraphics g, int mouseX, int mouseY) {
+        if (jobMenuFor == null) return;
+        int current = -1;
+        for (TownSnapshot.WorkerRow w : snap.workers()) if (w.uuid().equals(jobMenuFor)) current = w.job();
+        int h = Job.values().length * MENU_ROW + 2;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 400);
+        g.fill(jobMenuX, jobMenuY, jobMenuX + MENU_W, jobMenuY + h, 0xF0100C08);
+        g.renderOutline(jobMenuX, jobMenuY, MENU_W, h, 0xFF8A6A3A);
+        int hover = jobMenuIndex(mouseX, mouseY);
+        for (int i = 0; i < Job.values().length; i++) {
+            int y = jobMenuY + 1 + i * MENU_ROW;
+            if (i == hover) g.fill(jobMenuX + 1, y, jobMenuX + MENU_W - 1, y + MENU_ROW, 0x40FFFFFF);
+            g.drawString(font, Job.values()[i].label, jobMenuX + 5, y + 2, i == current ? 0xFFE8C880 : 0xFFFFFFFF);
+        }
+        g.pose().popPose();
+    }
+
     private void initWorkers() {
         List<TownSnapshot.WorkerRow> rows = snap.workers();
         for (int i = 0; i < visibleRows() && scroll + i < rows.size(); i++) {
@@ -263,11 +299,15 @@ public class TownHallScreen extends Screen {
                 continue;
             }
             Job job = Job.byIndex(w.job());
-            addRenderableWidget(Button.builder(Component.literal(job.label), b -> {
-                int dir = hasShiftDown() ? -1 : 1;
-                send(TownActions.SET_JOB, w.uuid(), w.job() + dir, "");
-            }).bounds(jobX(), y, 74, 20).tooltip(net.minecraft.client.gui.components.Tooltip.create(
-                    Component.translatable("screen.township.job_hint"))).build());
+            addRenderableWidget(Button.builder(Component.literal(job.label + " ▾"), b -> {
+                // The button opens the list of jobs beneath it, or above it near the bottom of the screen.
+                boolean open = w.uuid().equals(jobMenuFor);
+                jobMenuFor = open ? null : w.uuid();
+                jobMenuX = jobX();
+                jobMenuButtonY = y;
+                int h = Job.values().length * MENU_ROW + 2;
+                jobMenuY = y + 20 + h <= height - 4 ? y + 20 : y - h;
+            }).bounds(jobX(), y, 74, 20).build());
 
             Button site = Button.builder(Component.literal(w.site() >= 0 && job.site != null ? "#" + w.site() : "—"), b -> {
                 List<Integer> ids = new ArrayList<>();
@@ -406,6 +446,7 @@ public class TownHallScreen extends Screen {
             int thumbY = listTop() + (trackH - thumbH) * scroll / Math.max(1, rowCount() - visibleRows());
             g.fill(left + W - 6, thumbY, left + W - 4, thumbY + thumbH, 0xFFB09060);
         }
+        renderJobMenu(g, mouseX, mouseY);
     }
 
     private String fit(String s, int width) {
@@ -544,6 +585,21 @@ public class TownHallScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        // An open job list takes the click: a job picked from it, or anywhere else, closes it.
+        if (jobMenuFor != null) {
+            int i = jobMenuIndex(mouseX, mouseY);
+            UUID who = jobMenuFor;
+            if (i >= 0) {
+                send(TownActions.SET_JOB, who, i, "");
+                jobMenuFor = null;
+                minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                return true;
+            }
+            jobMenuFor = null;
+            // A click on the button that opened it only closes it.
+            if (mouseX >= jobMenuX && mouseX < jobMenuX + MENU_W && mouseY >= jobMenuButtonY && mouseY < jobMenuButtonY + 20) return true;
+        }
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
         // A group's heading opens or closes it.
         if (tab == 2 && button == 0 && query.isBlank() && mouseX >= left + 4 && mouseX < left + W - 4 && mouseY >= listTop()) {
@@ -563,6 +619,7 @@ public class TownHallScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        jobMenuFor = null;
         int max = Math.max(0, rowCount() - visibleRows());
         int next = Math.max(0, Math.min(max, scroll - (int) Math.signum(scrollY)));
         if (next != scroll) {

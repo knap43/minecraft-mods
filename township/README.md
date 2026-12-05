@@ -6,7 +6,7 @@ NeoForge 1.21.1 mod. Found a town, hire villagers, and run it like a city-builde
 
 1. **Craft a Town Hall** (planks around a book, emerald on top) and place it. You become the town's owner.
 2. **Build a stockpile:** put chests or barrels within 12 blocks of the hall. Workers deliver their harvest there, and builders fetch materials from them.
-3. **Right-click the hall.** Under **Workers**, adult villagers within 32 blocks appear. **Hire** them, then click their job button to set what they do (Shift-click cycles backwards).
+3. **Right-click the hall.** Under **Workers**, adult villagers within 32 blocks appear. **Hire** them, then click their job button and pick what they do from the list.
 4. **Mark work sites.** On the **Work Sites** tab, pick the kind of site and press **Mark on map**. The town map opens (see below). Drag out the area with the left mouse button, then press **Enter** or **Create site**. Right-click clears the selection. New workers go to the least busy site of their kind, and the `#` button moves them to another.
 5. **Order buildings.** On the **Construction** tab, find a blueprint: each has a small picture, other mods' buildings are grouped by style under headings you click to open, and the box at the bottom searches names and descriptions (the search is kept while you place the building). Hover it to see its materials, then press **Place**. On the town map, a ghost of the building follows the pointer; **R** turns it, and its front starts out facing you. Click to place the order. Builders clear the site, fetch materials from the stockpile, and build from the ground up. If something is missing, the order says what. You get a message when it is finished.
 
