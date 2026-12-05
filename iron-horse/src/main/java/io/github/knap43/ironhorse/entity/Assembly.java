@@ -235,13 +235,14 @@ public final class Assembly {
     record Placement(Map<BlockPos, BlockPos> worldOf, Rotation rotation, @Nullable Result error) {
     }
 
+    /** The steepest track, in degrees, a car may be set down from; its blocks are laid level all the same. */
+    private static final float MAX_SET_DOWN_PITCH = 15;
+
     static Placement placement(TrainCar car) {
         float pitch = car.bodyPitch();
-        if (Math.abs(pitch) > 2) return new Placement(Map.of(), Rotation.NONE, Result.fail("on_slope"));
-        float yaw = car.bodyYaw();
-        Direction facing = Direction.fromYRot(yaw);
-        if (Math.abs(net.minecraft.util.Mth.wrapDegrees(yaw - facing.toYRot())) > 3)
-            return new Placement(Map.of(), Rotation.NONE, Result.fail("on_curve"));
+        if (Math.abs(pitch) > MAX_SET_DOWN_PITCH) return new Placement(Map.of(), Rotation.NONE, Result.fail("on_slope"));
+        // The blocks go down squared to whichever axis the car points nearest, on curves and diagonals too.
+        Direction facing = Direction.fromYRot(car.bodyYaw());
         CarStructure s = car.structure();
         double r = Math.toRadians(facing.toYRot());
         double cy = Math.round(Math.cos(r)), sy = Math.round(Math.sin(r));

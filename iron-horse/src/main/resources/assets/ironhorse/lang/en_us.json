@@ -97,7 +97,6 @@
   "message.ironhorse.bogie_off_track": "The bogie at %s isn't on the track.",
   "message.ironhorse.bogie_crooked": "The track under the bogie at %s doesn't run the way the assembler points.",
   "message.ironhorse.on_slope": "Set the car down on level track.",
-  "message.ironhorse.on_curve": "Set the car down on straight track running north–south or east–west.",
   "message.ironhorse.no_room": "No room to set the car down: something is in the way at %s.",
   "message.ironhorse.stop_first": "Stop the train first.",
   "message.ironhorse.seat_taken": "Someone is already sitting there.",

@@ -97,7 +97,6 @@
   "message.ironhorse.bogie_off_track": "Тележка на %s стоит не на пути.",
   "message.ironhorse.bogie_crooked": "Путь под тележкой на %s идёт не туда, куда смотрит сборщик.",
   "message.ironhorse.on_slope": "Разбирать вагон можно только на ровном пути.",
-  "message.ironhorse.on_curve": "Разбирать вагон можно только на прямом пути с севера на юг или с запада на восток.",
   "message.ironhorse.no_room": "Негде поставить вагон: мешает блок на %s.",
   "message.ironhorse.stop_first": "Сначала остановите поезд.",
   "message.ironhorse.seat_taken": "Здесь уже кто-то сидит.",
