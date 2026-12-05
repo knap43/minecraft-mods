@@ -33,7 +33,7 @@ public final class RefineryScreen extends AbstractContainerScreen<RefineryMenu> 
                         minecraft.gameMode.handleInventoryButtonClick(menu.containerId, RefineryMenu.TOGGLE_MODE_BUTTON);
                     }
                 })
-                .bounds(leftPos + 31, topPos + 54, 66, 16)
+                .bounds(leftPos + 86, topPos + 58, 82, 13)
                 .build());
         shownMode = null;
         updateModeButton();
@@ -65,7 +65,7 @@ public final class RefineryScreen extends AbstractContainerScreen<RefineryMenu> 
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         graphics.blit(BACKGROUND, leftPos, topPos, 0, 0, imageWidth, imageHeight);
         int width = Mth.ceil(menu.progress() * 24.0F / RefineryBlockEntity.REFINE_TIME);
-        graphics.blitSprite(ARROW, 24, 16, 0, 0, leftPos + 79, topPos + 34, width, 16);
+        graphics.blitSprite(ARROW, 24, 16, 0, 0, leftPos + 86, topPos + 35, width, 16);
     }
 
     @Override

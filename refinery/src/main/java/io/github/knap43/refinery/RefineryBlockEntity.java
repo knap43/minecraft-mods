@@ -4,8 +4,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -19,20 +21,20 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The refinery's workings: cobblestone goes in the input slot, and every {@link #REFINE_TIME} ticks,
+ * The refinery's workings: cobblestone goes in the nine input slots, and every {@link #REFINE_TIME} ticks,
  * while the structure stands, enough of it for one item of the chosen {@link RefineryMode} turns
  * into that item in the output slot. Hoppers feed cobblestone in from the top and sides and draw
  * the output from below.
  */
 public final class RefineryBlockEntity extends BaseContainerBlockEntity implements WorldlyContainer {
-    public static final int INPUT = 0;
-    public static final int OUTPUT = 1;
+    public static final int INPUT_COUNT = 9;
+    public static final int OUTPUT = INPUT_COUNT;
     public static final int REFINE_TIME = 200;
-    private static final int[] INPUT_SLOTS = {INPUT};
+    private static final int[] INPUT_SLOTS = java.util.stream.IntStream.range(0, INPUT_COUNT).toArray();
     private static final int[] OUTPUT_SLOTS = {OUTPUT};
     private static final int STRUCTURE_CHECK_INTERVAL = 20;
 
-    private NonNullList<ItemStack> items = NonNullList.withSize(2, ItemStack.EMPTY);
+    private NonNullList<ItemStack> items = NonNullList.withSize(INPUT_COUNT + 1, ItemStack.EMPTY);
     private RefineryMode mode = RefineryMode.COAL;
     private int progress;
     private boolean formed;
@@ -70,6 +72,24 @@ public final class RefineryBlockEntity extends BaseContainerBlockEntity implemen
         super(Refinery.CONTROLLER_ENTITY.get(), pos, state);
     }
 
+    /** Chimney smoke from the hollow centre while the refinery works, like a campfire's. */
+    public static void clientTick(Level level, BlockPos pos, BlockState state, RefineryBlockEntity refinery) {
+        if (!state.getValue(RefineryControllerBlock.LIT)) {
+            return;
+        }
+        RandomSource random = level.random;
+        if (random.nextFloat() < 0.11F) {
+            BlockPos centre = pos.relative(state.getValue(RefineryControllerBlock.FACING).getOpposite());
+            for (int i = 0; i < random.nextInt(2) + 2; i++) {
+                level.addAlwaysVisibleParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, true,
+                        centre.getX() + 0.5 + random.nextDouble() / 3.0 * (random.nextBoolean() ? 1 : -1),
+                        centre.getY() + 1.5 + random.nextDouble(),
+                        centre.getZ() + 0.5 + random.nextDouble() / 3.0 * (random.nextBoolean() ? 1 : -1),
+                        0.0, 0.07, 0.0);
+            }
+        }
+    }
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, RefineryBlockEntity refinery) {
         if (--refinery.checkCooldown <= 0) {
             refinery.checkCooldown = STRUCTURE_CHECK_INTERVAL;
@@ -94,8 +114,13 @@ public final class RefineryBlockEntity extends BaseContainerBlockEntity implemen
     }
 
     private boolean canRefine() {
-        ItemStack input = items.get(INPUT);
-        if (!input.is(Items.COBBLESTONE) || input.getCount() < mode.cost) {
+        int cobblestone = 0;
+        for (int slot = 0; slot < INPUT_COUNT; slot++) {
+            if (items.get(slot).is(Items.COBBLESTONE)) {
+                cobblestone += items.get(slot).getCount();
+            }
+        }
+        if (cobblestone < mode.cost) {
             return false;
         }
         ItemStack output = items.get(OUTPUT);
@@ -103,7 +128,15 @@ public final class RefineryBlockEntity extends BaseContainerBlockEntity implemen
     }
 
     private void refine() {
-        items.get(INPUT).shrink(mode.cost);
+        int owed = mode.cost;
+        for (int slot = INPUT_COUNT - 1; slot >= 0 && owed > 0; slot--) {
+            ItemStack input = items.get(slot);
+            if (input.is(Items.COBBLESTONE)) {
+                int taken = Math.min(owed, input.getCount());
+                input.shrink(taken);
+                owed -= taken;
+            }
+        }
         ItemStack output = items.get(OUTPUT);
         if (output.isEmpty()) {
             items.set(OUTPUT, new ItemStack(mode.result));
@@ -163,7 +196,7 @@ public final class RefineryBlockEntity extends BaseContainerBlockEntity implemen
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return slot == INPUT && stack.is(Items.COBBLESTONE);
+        return slot < INPUT_COUNT && stack.is(Items.COBBLESTONE);
     }
 
     @Override

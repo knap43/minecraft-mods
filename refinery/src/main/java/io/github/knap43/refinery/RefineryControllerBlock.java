@@ -4,6 +4,11 @@ import com.mojang.serialization.MapCodec;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
@@ -37,7 +42,7 @@ public final class RefineryControllerBlock extends BaseEntityBlock {
 
     public RefineryControllerBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(LIT, false));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(LIT, false));
     }
 
     @Override
@@ -78,8 +83,8 @@ public final class RefineryControllerBlock extends BaseEntityBlock {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null
-                : createTickerHelper(type, Refinery.CONTROLLER_ENTITY.get(), RefineryBlockEntity::serverTick);
+        return createTickerHelper(type, Refinery.CONTROLLER_ENTITY.get(),
+                level.isClientSide ? RefineryBlockEntity::clientTick : RefineryBlockEntity::serverTick);
     }
 
     @Override
@@ -96,6 +101,29 @@ public final class RefineryControllerBlock extends BaseEntityBlock {
             Containers.dropContents(level, pos, refinery);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    /** Smoke and the odd flame at the furnace mouth, and its crackle, as a lit furnace has. */
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        if (!state.getValue(LIT)) {
+            return;
+        }
+        double x = pos.getX() + 0.5;
+        double y = pos.getY() + 0.55;
+        double z = pos.getZ() + 0.5;
+        if (random.nextDouble() < 0.1) {
+            level.playLocalSound(x, y, z, SoundEvents.FURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, 1.0F, 1.0F, false);
+        }
+        Direction facing = state.getValue(FACING);
+        double along = random.nextDouble() * 0.6 - 0.3;
+        double px = x + (facing.getAxis() == Direction.Axis.X ? facing.getStepX() * 0.52 : along);
+        double pz = z + (facing.getAxis() == Direction.Axis.Z ? facing.getStepZ() * 0.52 : along);
+        double py = y + random.nextDouble() * 0.25;
+        level.addParticle(ParticleTypes.SMOKE, px, py, pz, 0.0, 0.0, 0.0);
+        if (random.nextInt(3) == 0) {
+            level.addParticle(ParticleTypes.FLAME, px, py, pz, 0.0, 0.0, 0.0);
+        }
     }
 
     @Override

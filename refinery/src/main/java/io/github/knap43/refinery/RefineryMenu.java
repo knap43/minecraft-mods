@@ -21,7 +21,7 @@ public final class RefineryMenu extends AbstractContainerMenu {
 
     /** Client side: the contents and figures arrive from the server. */
     public RefineryMenu(int containerId, Inventory inventory) {
-        this(containerId, inventory, new SimpleContainer(2), new SimpleContainerData(3), null);
+        this(containerId, inventory, new SimpleContainer(RefineryBlockEntity.INPUT_COUNT + 1), new SimpleContainerData(3), null);
     }
 
     public RefineryMenu(int containerId, Inventory inventory, RefineryBlockEntity refinery, ContainerData data) {
@@ -31,18 +31,22 @@ public final class RefineryMenu extends AbstractContainerMenu {
     private RefineryMenu(int containerId, Inventory inventory, Container container, ContainerData data,
                          @Nullable RefineryBlockEntity refinery) {
         super(Refinery.MENU.get(), containerId);
-        checkContainerSize(container, 2);
+        checkContainerSize(container, RefineryBlockEntity.INPUT_COUNT + 1);
         this.container = container;
         this.data = data;
         this.refinery = refinery;
 
-        addSlot(new Slot(container, RefineryBlockEntity.INPUT, 56, 17) {
-            @Override
-            public boolean mayPlace(ItemStack stack) {
-                return container.canPlaceItem(RefineryBlockEntity.INPUT, stack);
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 3; col++) {
+                addSlot(new Slot(container, col + row * 3, 26 + col * 18, 17 + row * 18) {
+                    @Override
+                    public boolean mayPlace(ItemStack stack) {
+                        return container.canPlaceItem(getContainerSlot(), stack);
+                    }
+                });
             }
-        });
-        addSlot(new Slot(container, RefineryBlockEntity.OUTPUT, 116, 35) {
+        }
+        addSlot(new Slot(container, RefineryBlockEntity.OUTPUT, 120, 35) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return false;
@@ -88,7 +92,7 @@ public final class RefineryMenu extends AbstractContainerMenu {
         }
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
-        int playerStart = 2;
+        int playerStart = RefineryBlockEntity.INPUT_COUNT + 1;
         int playerEnd = slots.size();
 
         if (index < playerStart) {
@@ -96,8 +100,8 @@ public final class RefineryMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
             slot.onQuickCraft(stack, original);
-        } else if (container.canPlaceItem(RefineryBlockEntity.INPUT, stack)) {
-            if (!moveItemStackTo(stack, 0, 1, false)) {
+        } else if (container.canPlaceItem(0, stack)) {
+            if (!moveItemStackTo(stack, 0, RefineryBlockEntity.INPUT_COUNT, false)) {
                 return ItemStack.EMPTY;
             }
         } else if (index < playerEnd - 9) {
