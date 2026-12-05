@@ -43,7 +43,10 @@ public final class Blueprints {
     /** The catalogue players order buildings from. */
     public static synchronized Map<String, Blueprint> all() {
         if (all == null) {
-            all = Collections.unmodifiableMap(load("blueprints"));
+            Map<String, Blueprint> catalogue = load("blueprints");
+            // Epic Structures' houses join the catalogue after Township's own, when that mod is installed.
+            EpicBlueprints.load(catalogue);
+            all = Collections.unmodifiableMap(catalogue);
             settlementOnly = Collections.unmodifiableMap(load("settlement"));
         }
         return all;

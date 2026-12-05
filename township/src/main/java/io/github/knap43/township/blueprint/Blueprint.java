@@ -140,7 +140,8 @@ public final class Blueprint {
             return state.getFluidState().is(Fluids.WATER) ? Items.WATER_BUCKET
                     : state.getFluidState().is(Fluids.LAVA) ? Items.LAVA_BUCKET : Items.AIR;
         }
-        if (block == Blocks.FARMLAND || block == Blocks.DIRT_PATH) return Items.DIRT;
+        if (block == Blocks.FARMLAND || block == Blocks.DIRT_PATH || block == Blocks.GRASS_BLOCK
+                || block == Blocks.PODZOL || block == Blocks.MYCELIUM) return Items.DIRT;
         return block.asItem();
     }
 
