@@ -23,6 +23,7 @@ public final class SkinFactory {
         ResourceLocation cached = CACHE.get(key);
         if (cached != null) return cached;
         int[] argb = painter.get();
+        SkinEyes.apply(argb);
         NativeImage image = new NativeImage(64, 64, true);
         for (int y = 0; y < 64; y++) {
             for (int x = 0; x < 64; x++) {
