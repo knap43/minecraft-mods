@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.neoforged.neoforge.common.Tags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -55,13 +56,16 @@ public final class Railways {
                 || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BASE_STONE_NETHER) || s.is(BlockTags.LOGS)
                 || s.is(BlockTags.LEAVES) || s.is(BlockTags.SNOW) || s.is(BlockTags.ICE) || s.is(BlockTags.TERRACOTTA)
                 || s.is(BlockTags.FLOWERS) || s.is(BlockTags.SAPLINGS) || s.is(BlockTags.CORAL_BLOCKS) || s.is(BlockTags.CORALS)
-                || s.is(BlockTags.NYLIUM) || s.is(BlockTags.WART_BLOCKS) || s.is(BlockTags.CAVE_VINES)) return true;
+                || s.is(BlockTags.NYLIUM) || s.is(BlockTags.WART_BLOCKS) || s.is(BlockTags.CAVE_VINES)
+                || s.is(Tags.Blocks.ORES)) return true;
         return s.is(Blocks.GRAVEL) || s.is(Blocks.CLAY) || s.is(Blocks.CACTUS) || s.is(Blocks.SUGAR_CANE) || s.is(Blocks.BAMBOO)
                 || s.is(Blocks.PUMPKIN) || s.is(Blocks.MELON) || s.is(Blocks.BROWN_MUSHROOM_BLOCK) || s.is(Blocks.RED_MUSHROOM_BLOCK)
                 || s.is(Blocks.MUSHROOM_STEM) || s.is(Blocks.MOSS_BLOCK) || s.is(Blocks.VINE) || s.is(Blocks.POINTED_DRIPSTONE)
                 || s.is(Blocks.MANGROVE_ROOTS) || s.is(Blocks.MUDDY_MANGROVE_ROOTS) || s.is(Blocks.SWEET_BERRY_BUSH)
                 || s.is(Blocks.COCOA) || s.is(Blocks.BIG_DRIPLEAF) || s.is(Blocks.BIG_DRIPLEAF_STEM) || s.is(Blocks.KELP)
-                || s.is(Blocks.KELP_PLANT) || s.is(Blocks.OBSIDIAN) || s.is(Blocks.MAGMA_BLOCK) || s.is(Blocks.SOUL_SAND);
+                || s.is(Blocks.KELP_PLANT) || s.is(Blocks.OBSIDIAN) || s.is(Blocks.MAGMA_BLOCK) || s.is(Blocks.SOUL_SAND)
+                || s.is(Blocks.CALCITE) || s.is(Blocks.SMOOTH_BASALT) || s.is(Blocks.AMETHYST_BLOCK) || s.is(Blocks.BUDDING_AMETHYST)
+                || s.is(Blocks.AMETHYST_CLUSTER) || s.is(Blocks.DRIPSTONE_BLOCK);
     }
 
     /** How far out a town reaches, as far as a railway must keep clear of it. */

@@ -38,6 +38,10 @@ final class BuilderJob implements JobBehavior {
     private Crafting.Plan crafting;
     private Item craftingItem;
     private int craftTimer;
+    /** Set once an order is finished: what was dug up still in the satchel goes to storage first. */
+    private boolean unload;
+    /** The railway just finished, if any, to walk home along while unloading. */
+    private RailwayOrder homeAlong;
 
     @Override
     public void tick(WorkContext c) {
@@ -45,6 +49,16 @@ final class BuilderJob implements JobBehavior {
             waitTimer--;
             c.idleAt(c.town.getBlockPos());
             return;
+        }
+        if (unload) {
+            c.hold(Job.BUILDER.tool());
+            if (homeAlong != null && travel(c, homeAlong, c.town.getBlockPos())) {
+                c.status("Carrying what was dug up home");
+                return;
+            }
+            if (c.deposit(s -> false) == WorkContext.Trip.BUSY) return;
+            unload = false;
+            homeAlong = null;
         }
         if (order == null || c.town.order(order.id) == null) {
             order = c.town.orders().isEmpty() ? null : c.town.orders().get(0);
@@ -82,7 +96,7 @@ final class BuilderJob implements JobBehavior {
         long now = c.now();
         BlockPos clear = order.nextClear(c.level, c.villager.getUUID(), now);
         if (clear != null) {
-            if (c.freeSlots() == 0 && c.deposit(this::needed) == WorkContext.Trip.BUSY) return;
+            if (store(c, rail)) return;
             target = clear;
             placing = null;
             timer = 0;
@@ -217,6 +231,22 @@ final class BuilderJob implements JobBehavior {
         c.level.playSound(null, c.villager.blockPosition(), SoundEvents.VILLAGER_WORK_TOOLSMITH, SoundSource.NEUTRAL, 0.6F, 1.0F);
     }
 
+    /**
+     * Takes what was dug up to storage once the satchel is full, walking home along the railway
+     * first if out on one. What the work still needs is kept, unless it alone fills the satchel.
+     *
+     * @return true while busy with it
+     */
+    private boolean store(WorkContext c, RailwayOrder rail) {
+        if (c.freeSlots() > 0) return false;
+        if (rail != null && travel(c, rail, c.town.getBlockPos())) {
+            c.status("Carrying what was dug up home");
+            return true;
+        }
+        if (c.deposit(this::needed) == WorkContext.Trip.BUSY) return true;
+        return c.freeSlots() == 0 && c.deposit(s -> false) == WorkContext.Trip.BUSY;
+    }
+
     private boolean needed(ItemStack s) {
         if (order == null) return false;
         if (crafting != null && crafting.uses.containsKey(s.getItem())) return true;
@@ -331,9 +361,7 @@ final class BuilderJob implements JobBehavior {
             if (timer % 6 == 0) c.swing();
             c.cracks(target, Math.min(9, timer * 10 / total));
             if (timer >= total) {
-                // Out on a railway, only what the work can use is carried; the rest is left where it fell.
-                if (order instanceof RailwayOrder) c.breakBlock(target, BREAKER, true, st -> order.uses(st.getItem()));
-                else c.breakBlock(target, BREAKER, true);
+                c.breakBlock(target, BREAKER, true);
                 done();
             }
         } else if (timer >= 6) {
@@ -367,6 +395,8 @@ final class BuilderJob implements JobBehavior {
     private void finish(WorkContext c) {
         Component message = order.finishedMessage(io.github.knap43.township.appearance.Names.of(c.villager.getUUID()));
         c.town.removeOrder(order.id);
+        homeAlong = order instanceof RailwayOrder r ? r : null;
+        unload = true;
         order = null;
         if (c.town.owner() != null) {
             ServerPlayer owner = c.level.getServer().getPlayerList().getPlayer(c.town.owner());
